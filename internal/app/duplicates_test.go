@@ -257,3 +257,43 @@ func TestCopyMetaDropsTheOccasion(t *testing.T) {
 		t.Errorf("project CopyMeta = %q, want %q", got, "#flat")
 	}
 }
+
+// The Task branch asks before writing a second open task under a title one
+// already has (design.md, "A task already open under the same title"). The
+// comparison is exact up to case and spacing, and it looks at open tasks only:
+// a finished one is history and a step inside a project is that project's.
+func TestOpenTasksTitledIsExactOpenAndStandalone(t *testing.T) {
+	a, _ := newTestApp(t)
+	open, err := a.CreateAction(0, ActionFields{Title: "Разобрать Gmail inbox"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := a.CreateAction(0, ActionFields{Title: "разобрать gmail inbox"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.CompleteAction(done.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.CreateProject(ProjectFields{Title: "Mail", DOD: "the inbox is empty"},
+		[]ActionFields{{Title: "разобрать gmail inbox"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.CreateAction(0, ActionFields{Title: "разобрать gmail inbox tomorrow"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := a.OpenTasksTitled("  разобрать   gmail inbox ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != open.ID {
+		var ids []int64
+		for _, g := range got {
+			ids = append(ids, g.ID)
+		}
+		t.Fatalf("want only the open task %d, got %v", open.ID, ids)
+	}
+	if !SameTitle("Разобрать Gmail  inbox", "разобрать gmail inbox") || SameTitle("a b", "a bc") {
+		t.Error("SameTitle folds the wrong things")
+	}
+}

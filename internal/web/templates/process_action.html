@@ -16,6 +16,26 @@
 
   {{if $d.Note}}<p class="ask">{{$d.Note}}</p>{{end}}
 
+  {{/* Create was pressed on a title an open task already has. The list is
+       the question and the button's word is the answer it offers — no line
+       explains either (design.md, "A task already open under the same
+       title"). Drawn as the question screen draws its open matches, because
+       it is the same claim made at a later moment. */}}
+  {{if $d.Dups}}
+  <div class="matches">
+    <p class="ask">already open</p>
+    <ul class="list">
+      {{range $d.Dups}}
+      <li class="row">
+        <span class="title">{{.Title}}</span>
+        <span class="badge">task</span>
+        <span class="age">{{age .CreatedAt}}</span>
+      </li>
+      {{end}}
+    </ul>
+  </div>
+  {{end}}
+
   {{/* One form for both branches, because what they write is one item: Task
        posts no project, Action posts the one that was picked, and a project
        that does not exist yet rides along as its title and its definition of
@@ -32,6 +52,7 @@
     <input type="hidden" name="projectid" value="{{if $d.ProjectID}}{{$d.ProjectID}}{{end}}">
     <input type="hidden" name="newproject" value="{{$d.NewProject}}">
     <input type="hidden" name="newdod" value="{{$d.NewDOD}}">
+    <input type="hidden" name="again" value="{{$d.Vals.Get "again"}}">
     {{template "actionfields" (dict
       "Prefix" "" "Required" true
       "Title" ($d.Vals.Get "title")
@@ -40,7 +61,7 @@
       "Fixed" $d.ProjectName "Focus" true "Pick" true)}}
 
     <div class="branches">
-      <button class="primary" data-key="c" data-key-label="create">Create</button>
+      <button class="primary" data-key="c" data-key-label="{{if $d.Dups}}create anyway{{else}}create{{end}}">{{if $d.Dups}}Create anyway{{else}}Create{{end}}</button>
       <a class="button" href="{{$d.Back}}">Cancel</a>
     </div>
   </form>

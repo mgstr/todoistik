@@ -411,6 +411,11 @@ a different one.
   makes it readable as the same key harder — `K up` and `J down` on a row of a
   plan are the other two, and they follow the same rule: `j` and `k` move the
   cursor, and with shift held they carry the row along with it
+- **it can bring back the task form instead of the next item**, when the form
+  would have refused the line or when an open task already has its title. On
+  the second the form's `c` reads `c create anyway` in the bar: it is still
+  Create, pressed a second time on purpose (design.md, "A task already open
+  under the same title"), and no new key was spent on saying yes
 - **it is deaf for a moment after it fires**, because the screen it brings
   back is this one — see "A key that does nothing, on purpose, for a sixth of
   a second"

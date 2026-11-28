@@ -3139,6 +3139,11 @@ left over as the title, the body as the description, standalone, and
   back here too: the form opens instead, filled in and saying why, because that
   is the only screen where the reason can be answered. Skipping the form skips
   looking at it, never the rules it enforces
+- **a title an open task already has is asked about here too**, on the form,
+  exactly as the form's own Create asks it (see "A task already open under the
+  same title"). It is not a refusal but it is the same reasoning: the question
+  is the one thing the form would have stopped to say, and a press that skips
+  the form must not also skip that
 - **the verb is still asked for and still not required**, so a capture that does
   not open with one is filed and marked exactly as the form would have marked
   it (see "Verbs")
@@ -3412,7 +3417,10 @@ have to think to run, and the whole value here is that nobody thought to run it.
   and a completion request unmarked (see "Inbox item")
 - **it changes none of the seven answers.** The list is something to have read
   before giving one, and giving one is unchanged. Nothing is decided by it, in
-  the same sense that reading a captured line as notation decides nothing
+  the same sense that reading a captured line as notation decides nothing. The
+  one place an open match does stop a press is a separate and narrower rule,
+  exact rather than generous, and it is not this list's (see "A task already
+  open under the same title")
 
 #### What counts as a match
 There is no single honest answer to what "much the same thing" means, so it is a
@@ -3483,6 +3491,48 @@ remember it, which is the thing the app exists not to require.
 - **the finished item is not touched.** It stays completed, in the "Archive",
   exactly as it was - what came back is a new commitment, and the old one is
   still a thing that was finished (see "A completed item is frozen")
+
+#### A task already open under the same title
+Create on the Task form asks before it writes a task whose title an open task
+already has. The first press comes back as the form, untouched, with the open
+ones listed above it and the button reading "Create anyway"; the second press
+writes it.
+
+The list above is shown and read past, and a daily chore proved that is not
+enough. A schedule's capture collapses only into the open inbox (see "Duplicate
+captures"), so once one occurrence has been filed as a task the next arrives as
+new, and on an evening when the first is still undone it is easy to file that
+one as well - the same Create pressed on the same screen as every other night.
+The result is two identical tasks on one list, found days later and deleted by
+hand, and it had happened four times before anything was done about it. The
+mistake is made at the press, so the press is where it is caught.
+
+- **it asks, it does not refuse.** Two open tasks of one name can be meant - the
+  same call to make twice, a chore split across two days - and an app that knew
+  better than you would be wrong about exactly those. A second press is cheap
+  enough to cost nothing when the duplicate is meant, and a deliberate enough
+  act to be noticed when it is not
+- **the title is compared exactly, up to case and spacing.** This rule stands
+  between you and a key, and a rule that stops a press must be one whose answer
+  is obvious at a glance - the reasoning "Duplicate captures" is exact by. The
+  generous comparison is the match list's, which only speaks (see "What counts
+  as a match"), and it is not this rule's. Case and runs of spaces are folded
+  because nobody means two different chores by them
+- **it is independent of the match setting.** Turning the match list off says
+  you do not want near-misses shown; it does not say you want to file the same
+  task twice without noticing, and that mistake is the same whichever list is
+  on
+- **only open tasks count.** A finished one is history, and filing it again is
+  what "Copying a finished one" is for. An action of the same name inside a
+  project is a step of that project, and the match list already shows it; the
+  rule is about the one list where the duplicate was being made
+- **the answer belongs to the title it was given for.** Edit the title after
+  being asked and Create asks again about the new one, because "yes, a second
+  one" was said about a name that is no longer on the form
+- **it is the Task branch's and no other's.** The schedule keeps firing as it
+  always did - it is deliberately dumb, see "Schedule" - and the inbox keeps
+  collapsing only into itself. What changed is the one moment a capture becomes
+  a commitment, which is the moment the duplicate is made
 
 ### Doing one action
 Every list in this app is a list of things not yet done, and reading one is
