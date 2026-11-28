@@ -124,6 +124,42 @@ a.ext::after { content: "\2197"; font-size: .85em; margin-left: .1em; }
 .badge.ext:hover { text-decoration: underline; }
 .badge.ext::after { content: "\2197"; font-size: .85em; margin-left: .15em; }
 
+/* A body rendered as Markdown (design.md, "Formatted bodies"). Set at the
+   reading size of the text around it and with nothing drawn that is not in the
+   source: rules only between table rows, because a table is read along its
+   rows and a grid of boxes is four borders per number. Figures are tabular so
+   a column of amounts lines up digit under digit, which is most of what a
+   spending table is read for. The table scrolls inside itself rather than
+   pushing the page sideways — a phone is narrower than five columns — and the
+   page never scrolls horizontally anywhere else either. */
+.md { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol { margin: .45rem 0; }
+.md ul, .md ol { padding-left: 1.3rem; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { font-size: 1rem; margin: .8rem 0 .3rem; }
+.md h1, .md h2 { font-size: 1.08rem; }
+.md code, .md pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em;
+  background: var(--badge-bg); border-radius: 3px;
+}
+.md code { padding: 0 .25em; }
+.md pre { padding: .5rem .6rem; overflow-x: auto; }
+.md pre code { padding: 0; background: none; }
+.md blockquote { margin: .45rem 0; padding-left: .7rem; border-left: 2px solid var(--line); color: var(--muted); }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: .7rem 0; }
+.md table {
+  display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse;
+  margin: .5rem 0; font-variant-numeric: tabular-nums; font-size: .95rem;
+}
+.md th, .md td { padding: .2rem .7rem .2rem 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.md th { color: var(--muted); font-weight: 600; text-align: left; white-space: nowrap; }
+.md tr > :last-child { padding-right: 0; }
+.md .badge.ext { white-space: nowrap; }
+/* under a box on an item's own page, lined up with the box like the link chips
+   above it — the gutter is the field's name column and this is not a field */
+.mdview { margin: -.1rem 0 .2rem 8.1rem; font-size: 1rem; color: var(--fg); }
+
 /* A rail down the left rather than a bar across the top. Main caps its column
    at 62rem and the rail is 11.5rem, so above about 76rem of window the rail is
    free — it spends margin that was already empty — and it hands back the 3rem
@@ -633,11 +669,11 @@ textarea[data-grow] { resize: none; overflow-y: hidden; }
    rather than the thing being labelled. No borders anywhere: a box drawn
    around text that cannot be typed into is the one thing this layout exists
    to avoid. */
-.stack.read p.gutter {
+.stack.read p.gutter, .stack.read div.gutter {
   display: flex; flex-direction: row; align-items: baseline; gap: .6rem;
   margin: 0; font-size: .85rem; color: var(--muted);
 }
-.stack.read p.gutter > .lb { flex: 0 0 7.5rem; text-align: right; }
+.stack.read p.gutter > .lb, .stack.read div.gutter > .lb { flex: 0 0 7.5rem; text-align: right; }
 .stack.read .val { flex: 1 1 auto; min-width: 0; color: var(--fg); font-size: 1rem; }
 .stack.read .val.muted { color: var(--muted); }
 /* prose keeps the line breaks it was written with — there is no textarea left
@@ -810,7 +846,7 @@ dialog .branches { display: flex; }
    in the reading colour and the age under it is not: they would otherwise be
    three muted lines in a row, and the age is about the item while the body is
    the item. */
-.capture-body { white-space: pre-wrap; margin: .5rem 0 .6rem; color: var(--fg); font-size: 1rem; }
+.capture-body { margin: .5rem 0 .6rem; color: var(--fg); font-size: 1rem; }
 .process .cap { color: var(--muted); font-size: .9rem; margin: .3rem 0 0; }
 /* What the capture looks like: two short lists between the subject and the
    answers (design.md, "Matches while processing"). Set at reading size and

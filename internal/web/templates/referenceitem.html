@@ -8,7 +8,7 @@
 <div class="item" data-cancel="/reference"
   {{with itemlinks $it.Text}}data-links="{{.}}"{{end}}>
   <form method="post" action="/referenceitem/{{$it.ID}}" id="itemform" class="stack" data-dirty-save>
-    {{template "referencefields" (dict "Text" $it.Text "Meta" $it.Meta)}}
+    {{template "referencefields" (dict "Text" $it.Text "Meta" $it.Meta "Saved" true)}}
   </form>
 
   {{/* the one thing this screen says rather than asks, in the place a someday

@@ -32,6 +32,7 @@ Every heading in it, in order — `./doctoc.sh` rewrites this list:
   - [Error state](#error-state) — fields that contradict each other, kept loudly visible until fixed
   - [Audit entry](#audit-entry) — what every write records, so that nothing dies silently
   - [Following a link](#following-a-link) — a link in an item's text is pressable wherever the text is shown
+  - [Formatted bodies](#formatted-bodies) — the text under the first line reads as Markdown, on an item's own screen only
   - [Writing an action](#writing-an-action) — one form wherever an action is written, in one partial
   - [Writing a project](#writing-a-project) — a project and its first actions are created in one submit
 - [Views](#views) — every list is a query, and none can be created, renamed or deleted
@@ -207,6 +208,9 @@ implementation.md, "move: a list into the inbox"). It is not a second field with
 a name and a meaning: nothing says what it holds, it is whatever was captured
 exactly as the first line is, and it is decided about along with the rest of the
 item.
+It is shown formatted, as Markdown, wherever the item is shown whole, so that a
+program can send something meant to be read - a table of the day's spending -
+and have it arrive as a table (see "Formatted bodies").
 
 **Nothing marks a listed item as carrying more.** Knowing before you look buys
 nothing, for the same reason a completion request is not marked either: the
@@ -1409,8 +1413,9 @@ is precisely when leaving the app to fetch it costs most.
   Which one a word is has to be visible before it is pressed, and without
   reading the address first
 - **a link is offered even where the text is only ever written in.** An action's
-  description is never shown as prose anywhere - it is a box, and a box is
-  characters and nothing else - and it is also the field most likely to be
+  description is a box wherever it is open, and a box is characters and nothing
+  else - the rendering under it appears only when the text is formatted (see
+  "Formatted bodies") - and it is also the field most likely to be
   holding the link. So the links a field holds are listed beside the field. They
   are the links in the *saved* text: one just pasted is being written rather
   than followed, and it goes live when the item is saved
@@ -1452,6 +1457,62 @@ is precisely when leaving the app to fetch it costs most.
   is ever offered without working (see implementation.md, "The keys"). An item
   with nothing to follow is most items, so a key that was always advertised
   would be advertising nothing most of the time
+
+### Formatted bodies
+The inbox is also where a program sends something it wants read: the day's
+spending set against the month, a week of geocaching. Most of it is looked at
+and deleted, some of it is filed as reference, and now and then it is acted on -
+which is the ordinary Inbox Zero, with no branch of its own, because a report is
+a capture and deciding what a capture means is exactly what the inbox is for.
+What such a capture needs is to be readable when it is opened, and a table typed
+as rows of `|` is not. So **the text under an item's first line is read as
+Markdown** on the screens that show an item whole.
+
+- **Markdown, and not a format of the app's own.** It is what an agent writes
+  without being taught, and it is the one format that still reads as text
+  everywhere it is not rendered - a Telegram reply, a mail, the filter line, the
+  read API. A table set in Markdown is legible raw; one set in HTML or a block
+  of JSON is not, and the text is stored as it arrived and read in all of those
+  places
+- **the first line is never Markdown.** It is the item's name everywhere it is
+  shown, and most of those places - every list, the filter, a chat reply - draw
+  plain text and nothing else (see "Inbox item"). A `#` written at the start of
+  it is shown as the `#` it is: it is a mistake in whatever wrote the capture,
+  and hiding it would only hide where to fix it. A description has no first line
+  of its own to protect - the action's title is its name - so all of it renders
+- **rendered only on an item's own screen, never in a list.** The processing
+  screen, and the page an action, an idea or a piece of material is opened on.
+  A list is read by its lines, and a table inside a line is a row as tall as the
+  table; the Reference list, which shows the whole text, shows it as it was
+  written, which is also the only way the filter matching it can be checked
+  against what the row shows (see "Reference")
+- **wherever a body can end up, it renders there.** A report processed into a
+  task keeps its table in the description, and one filed as reference keeps it
+  in the material. Rendering it while it is being decided about and dropping
+  back to rows of `|` the moment something is done with it would make the table
+  readable exactly once
+- **on an item's page the rendered text is shown under the box, and only when
+  it differs from it.** The page is where the item is edited, so the box stays;
+  the rendering is the saved text set out for reading beside it, as the links a
+  box holds are (see "Following a link"). An account number or a two-line note
+  looks the same either way, and drawing it twice would be clutter - so the
+  rendering appears only for a table, a list, emphasis, a heading or a labelled
+  link
+- **a line break stays a line break.** A body keeps the breaks it arrived with,
+  and a reminder's note written as three lines must not run into one paragraph
+  because it is now parsed as Markdown
+- **nothing in the text is obeyed.** HTML written into it is shown as the
+  characters it is. The text arrives from mail, a chat bot and any script that
+  holds the token, so markup in it is either a mistake or an attack, and showing
+  it is the right answer to both
+- **links follow the rules every link here follows** (see "Following a link"):
+  only `https://` is live, and a link written with a label shows the label and
+  then where it goes, because a link whose words differ from its destination is
+  the one thing a link here may never be
+- **an image is never fetched.** It reads as its description and a link to it.
+  A remote image in a body is a request made on the sender's behalf every time
+  the item is opened, and a report that needs a picture to be read is one that
+  can link to it
 
 ### Writing an action
 An action is written in four fields and no more: its **title**, its **project**,

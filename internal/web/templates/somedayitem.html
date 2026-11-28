@@ -7,7 +7,7 @@
 <div class="item" data-cancel="/someday"
   {{with itemlinks $it.Text}}data-links="{{.}}"{{end}}>
   <form method="post" action="/somedayitem/{{$it.ID}}" id="itemform" class="stack" data-dirty-save>
-    {{template "somedayfields" (dict "Text" $it.Text "Meta" $it.Meta)}}
+    {{template "somedayfields" (dict "Text" $it.Text "Meta" $it.Meta "Saved" true)}}
   </form>
 
   {{/* the one thing this screen says rather than asks, in the place an
