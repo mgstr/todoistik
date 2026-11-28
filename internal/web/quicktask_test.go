@@ -135,3 +135,80 @@ func TestTaskAsIsHandsBackTheFormItWouldHaveBeenRefusedOn(t *testing.T) {
 		t.Errorf("a refused capture was filed anyway: %d tasks", len(tasks))
 	}
 }
+
+// A task already open under the same title stops both ways of writing a
+// second one (design.md, "A task already open under the same title"). Create
+// on the form comes back as the form, listing it, with the button offering
+// "Create anyway"; pressed again on the same title it goes through.
+func TestTaskFormAsksBeforeASecondOpenTaskOfTheSameTitle(t *testing.T) {
+	s, a := newTestServer(t)
+	if _, err := a.CreateAction(0, app.ActionFields{Title: "Разобрать gmail inbox"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := a.Capture("разобрать gmail inbox", app.SourceApp); err != nil {
+		t.Fatal(err)
+	}
+	inbox, _ := a.Inbox()
+	id := itoa(inbox[0].ID)
+	post := func(form url.Values) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/process/"+id+"/action?one=1", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, r)
+		return rec
+	}
+
+	rec := post(url.Values{"as": {"task"}, "title": {"разобрать gmail inbox"}})
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "Create anyway") || !strings.Contains(body, "already open") {
+		t.Fatalf("the first Create was not asked about: %d\n%s", rec.Code, body)
+	}
+	if !strings.Contains(body, `name="again" value="разобрать gmail inbox"`) {
+		t.Errorf("the form does not carry the title it was asked about:\n%s", body)
+	}
+	if tasks, _ := a.Tasks(app.Filters{}); len(tasks) != 1 {
+		t.Fatalf("a second task was written on the first press: %d", len(tasks))
+	}
+
+	// a title edited since is a different question, asked again
+	rec = post(url.Values{"as": {"task"}, "title": {"разобрать gmail inbox"}, "again": {"something else"}})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Create anyway") {
+		t.Fatalf("a stale answer let the press through: %d", rec.Code)
+	}
+
+	rec = post(url.Values{"as": {"task"}, "title": {"разобрать gmail inbox"}, "again": {"разобрать gmail inbox"}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("Create anyway did not go through: %d\n%s", rec.Code, rec.Body.String())
+	}
+	if tasks, _ := a.Tasks(app.Filters{}); len(tasks) != 2 {
+		t.Errorf("want two tasks after Create anyway, got %d", len(tasks))
+	}
+}
+
+// `T` asks the same question, on the form it skipped: the press that leaves
+// the form out does not also leave out the one thing it would have said.
+func TestTaskAsIsHandsBackTheFormWhenTheTitleIsAlreadyOpen(t *testing.T) {
+	s, a := newTestServer(t)
+	if _, err := a.CreateAction(0, app.ActionFields{Title: "Call the garage"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := a.Capture("Call the garage", app.SourceApp); err != nil {
+		t.Fatal(err)
+	}
+	inbox, _ := a.Inbox()
+	id := itoa(inbox[0].ID)
+	r := httptest.NewRequest(http.MethodPost, "/process/"+id+"/quicktask?one=1", strings.NewReader(""))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, r)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "Create anyway") {
+		t.Fatalf("T filed a second open task without asking: %d\n%s", rec.Code, body)
+	}
+	if !strings.Contains(body, `action="/process/`+id+`/action?one=1"`) || !strings.Contains(body, `value="Call the garage"`) {
+		t.Errorf("what came back is not the task form, seeded:\n%s", body)
+	}
+	if tasks, _ := a.Tasks(app.Filters{}); len(tasks) != 1 {
+		t.Errorf("want the one task there was, got %d", len(tasks))
+	}
+}

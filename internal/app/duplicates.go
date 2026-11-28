@@ -390,3 +390,44 @@ func dice(a, b map[string]int) int {
 	}
 	return 2 * common * 100 / total
 }
+
+// OpenTasksTitled is every open standalone action whose title is this one —
+// what the Task branch asks about before it writes a second (design.md, "A
+// task already open under the same title").
+//
+// The comparison is exact up to case and spacing, and not the generous one
+// Matches makes. That list only speaks; this one stops a press, and a rule
+// that stands between you and a key has to be one whose answer is obvious at
+// a glance — the same reason "Duplicate captures" is exact. Case and runs of
+// spaces are folded because nobody means two different chores by them.
+//
+// Only tasks: an action of the same name inside a project is a step of that
+// project, and the Matches list on the question already shows it.
+func (a *App) OpenTasksTitled(title string) ([]*Action, error) {
+	want := foldTitle(title)
+	if want == "" {
+		return nil, nil
+	}
+	acts, err := a.loadActions(`a.project_id IS NULL AND a.completed_at IS NULL`)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Action
+	for _, act := range acts {
+		if foldTitle(act.Title) == want {
+			out = append(out, act)
+		}
+	}
+	return out, nil
+}
+
+// SameTitle is OpenTasksTitled's comparison on its own, for the form that has
+// to tell whether the title it was asked about is still the one it holds.
+func SameTitle(a, b string) bool { return foldTitle(a) == foldTitle(b) }
+
+// foldTitle is a title as OpenTasksTitled compares it: lower case, with every
+// run of whitespace one space and none at the ends. In Go and not in SQL,
+// because SQLite's lower() folds ASCII only and these titles are not.
+func foldTitle(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
+}

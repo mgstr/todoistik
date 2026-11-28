@@ -35,6 +35,7 @@ Every heading in it, in order — `./doctoc.sh` rewrites this list:
   - [The keys](#the-keys) — seven branches, one letter each, in the order the rows present them
   - [A completion request asks one question](#a-completion-request-asks-one-question) — a line that says what it is replaces stage one
   - [The match list](#the-match-list) — what the capture looks like, open items first, then finished
+  - [A Create that is asked about](#a-create-that-is-asked-about) — the Task form stopping on a title an open task already has
   - [Seeding a copy](#seeding-a-copy) — `from=<id>` starts stage two from a finished item
   - [The project picker](#the-project-picker) — the Action branch asks which plan, on a screen between the question and the form
 - [Stage two](#stage-two) — the form the Task, Action, Project, Someday/Maybe and Reference branches open
@@ -2061,7 +2062,9 @@ the screen draws two short lists: what is still open, then what is finished.
 - **it is stage one's and nowhere else's.** A form that is up has been
   answered, and near-misses beside it would be asking a settled question
   again. A completion request never sees it either — that line replaces stage
-  one entirely (see above)
+  one entirely (see above). The list of same-titled open tasks the Task form
+  can show is a different thing, drawn only after a Create — see "A Create
+  that is asked about"
 - **no matches is the ordinary case, and then the screen is exactly what it
   was.** The whole block is behind one `{{if}}`, so nothing moves and nothing
   is reserved — an empty "no duplicates found" panel would be prose on the one
@@ -2116,6 +2119,39 @@ the screen draws two short lists: what is still open, then what is finished.
   moved, and leaving the unknown tokens in would make a capture match *less*
   the more notation was written on it — the opposite of what the notation is
   for (design.md, "Inbox item")
+
+### A Create that is asked about
+
+The Task form's Create stops on a title an open task already has (design.md,
+"A task already open under the same title"). It is built as a bounce, the way
+every other refusal on that form is, so the screen that comes back is the one
+that was submitted.
+
+- **`App.OpenTasksTitled` answers the question, `askAboutDup` asks it.** The
+  comparison is the domain's — open standalone actions, title folded for case
+  and spacing — and the handler only decides whether to send the form back.
+  The fold is done in Go and not in SQL, because SQLite's `lower()` folds
+  ASCII only and half these titles are Cyrillic
+- **the answer rides on the form as a hidden `again`, holding the title it was
+  given for.** The bounce sets it; the next Create passes if `again` is still
+  the title on the form (`app.SameTitle`). A boolean would let an edited title
+  through on an answer given about the old one, and a server-side flag would
+  be state about a form the server does not otherwise remember
+- **the list reuses the match list's rows**, under the `ask` caption the
+  form's refusals use, with every row badged `task` and aged like any other.
+  It is the same claim the question screen makes about open matches, made at
+  a later moment, so it is the same paint
+- **the button's word is the question.** "Create anyway" in place of "Create",
+  on the same `c`, with the bar reading `c create anyway`. No line explains
+  it: the list says what is open and the button says what pressing does,
+  which is the whole of what a confirmation has to say
+- **`T` lands on the same screen.** When the capture's title is already an
+  open task, the quick-task handler hands back the seeded form with `again`
+  set, exactly as it hands back a form it would refuse, and the next `c`
+  files it
+- **a later refusal on that form keeps the list**: `bounce` reads `again` back
+  and redraws the open tasks, so a second Create is never made without them on
+  screen
 
 ### Seeding a copy
 

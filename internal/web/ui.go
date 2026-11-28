@@ -912,6 +912,11 @@ type processData struct {
 	NewDOD      string // its definition of done, held with it
 	From        int64  // the finished match being copied, carried past the picker
 
+	// open tasks already carrying the title this Task form is about to write.
+	// Set only when Create was refused for it, and what turns the button into
+	// "Create anyway" (design.md, "A task already open under the same title")
+	Dups []*app.Action
+
 	Contexts []string
 	Tags     []string
 
@@ -1566,6 +1571,14 @@ func (s *Server) bounce(w http.ResponseWriter, r *http.Request, id int64, as, no
 		d.NewDOD = strings.TrimSpace(r.FormValue("newdod"))
 		d.ProjectName = s.projectName(d)
 	}
+	// a form that has been asked about a same-titled task keeps the answer
+	// on screen through any later refusal, so the second Create it carries
+	// is never a press made without the list in view
+	if as == "task" {
+		if again := r.Form.Get("again"); again != "" {
+			d.Dups, _ = s.app.OpenTasksTitled(again)
+		}
+	}
 	d.Vals = r.Form
 	// the posted actions come back in the two places the screen keeps them:
 	// the first in the open boxes, the rest as rows
@@ -1670,6 +1683,9 @@ func (s *Server) processActionBranch(w http.ResponseWriter, r *http.Request, id 
 		return false
 	}
 	f := wa.Fields
+	if as == "task" && s.askAboutDup(w, r, id, f.Title) {
+		return false
+	}
 
 	if newProject != "" {
 		// the project and its first action are created together: until the
@@ -1735,12 +1751,7 @@ func (s *Server) processQuickTask(w http.ResponseWriter, r *http.Request, id int
 		return false
 	}
 	seed := app.SeedCapture("task", d.Text, v)
-	wa, err := s.writeAction(seed.Title, seed.Meta, seed.Description, 0, 0)
-	var act *app.Action
-	if err == nil {
-		act, err = s.app.ProcessAction(id, wa.Fields, 0)
-	}
-	if err != nil {
+	handBack := func() {
 		_ = r.ParseForm()
 		r.Form = url.Values{
 			"as":          {"task"},
@@ -1748,10 +1759,58 @@ func (s *Server) processQuickTask(w http.ResponseWriter, r *http.Request, id int
 			"meta":        {seed.Meta},
 			"description": {seed.Description},
 		}
+	}
+	wa, err := s.writeAction(seed.Title, seed.Meta, seed.Description, 0, 0)
+	if err == nil {
+		// the question the form's Create asks is asked here too, and on the
+		// form: a press that skips the form must not also skip the one thing
+		// it would have stopped to say
+		dups, derr := s.app.OpenTasksTitled(wa.Fields.Title)
+		if derr != nil {
+			httpError(w, derr)
+			return false
+		}
+		if len(dups) > 0 {
+			handBack()
+			r.Form.Set("again", wa.Fields.Title)
+			s.bounce(w, r, id, "task", "", false)
+			return false
+		}
+	}
+	var act *app.Action
+	if err == nil {
+		act, err = s.app.ProcessAction(id, wa.Fields, 0)
+	}
+	if err != nil {
+		handBack()
 		s.bounce(w, r, id, "task", err.Error(), false)
 		return false
 	}
 	return s.finishAction(w, act.ID, wa.Today)
+}
+
+// askAboutDup stands between the Task form's Create and a second open task
+// under the same title (design.md, "A task already open under the same
+// title"). The first press comes back as the form, unchanged, with the open
+// ones listed and the button saying "Create anyway"; the form then carries
+// the title it was asked about, and a Create of that same title goes through.
+// A title edited since is a different question and is asked again. It
+// reports whether the form was sent back.
+func (s *Server) askAboutDup(w http.ResponseWriter, r *http.Request, id int64, title string) bool {
+	if again := r.FormValue("again"); again != "" && app.SameTitle(again, title) {
+		return false
+	}
+	dups, err := s.app.OpenTasksTitled(title)
+	if err != nil {
+		httpError(w, err)
+		return true
+	}
+	if len(dups) == 0 {
+		return false
+	}
+	r.Form.Set("again", title)
+	s.bounce(w, r, id, "task", "", false)
+	return true
 }
 
 // finishAction applies the one thing that is not written when the action is
