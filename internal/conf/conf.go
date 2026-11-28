@@ -116,6 +116,15 @@ type Config struct {
 	// share of characters are not the same quantity, and one key would move
 	// the threshold you are not tuning every time you tune the one you are.
 	DupSimilar int
+	// ClaudeRoot: the folder each item's own folder is made in, when `q`
+	// opens a Claude session about it (implementation.md, "A Claude session
+	// about an item"). A setting because where research notes belong is a
+	// fact about the machine — beside the code, in a synced folder, on
+	// another disk — and not about the app. A leading `~/` is the home folder.
+	ClaudeRoot string
+	// ClaudeSpace: the Herdr space the session's tab is opened in, by name.
+	// Made, with the session as its first tab, when no space has that name.
+	ClaudeSpace string
 }
 
 // TimerAuto is the format that is not a pattern: minutes up to an hour, then
@@ -287,6 +296,8 @@ func Defaults() Config {
 		DupMatch:          MatchOverlap,
 		DupOverlap:        70,
 		DupSimilar:        75,
+		ClaudeRoot:        "~/todoistik",
+		ClaudeSpace:       "todoistik",
 	}
 }
 
@@ -390,6 +401,8 @@ func (c *Config) strs() map[string]*string {
 		"anim.back":        &c.AnimBack,
 		"theme":            &c.Theme,
 		"duplicates.match": &c.DupMatch,
+		"claude.root":      &c.ClaudeRoot,
+		"claude.space":     &c.ClaudeSpace,
 	}
 }
 
@@ -412,6 +425,27 @@ var checks = map[string]func(string) error{
 	"anim.back":        checkAnim("anim.back"),
 	"theme":            checkTheme,
 	"duplicates.match": checkMatch,
+	"claude.root":      checkClaudeRoot,
+	"claude.space":     checkClaudeSpace,
+}
+
+// checkClaudeRoot: a path that means the same folder whatever directory the
+// server was started from. A relative one would put the research beside the
+// database on one start and somewhere else on the next.
+func checkClaudeRoot(v string) error {
+	if v == "~" || strings.HasPrefix(v, "~/") || strings.HasPrefix(v, "/") {
+		return nil
+	}
+	return fmt.Errorf("%q is not a folder that stays put: start it with / or ~/", v)
+}
+
+// checkClaudeSpace: a name, since an empty one would match no space and make
+// a new unnamed one on every press.
+func checkClaudeSpace(v string) error {
+	if strings.TrimSpace(v) == "" {
+		return fmt.Errorf("claude.space is empty: it is the name of the Herdr space the tab opens in")
+	}
+	return nil
 }
 
 // checkAnim: one of the effects *this* key takes, which is not the same list

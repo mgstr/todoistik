@@ -216,6 +216,7 @@ the line is refused at startup, like any other setting the app does not know.
 | `i` | Inbox | a someday item's page |
 | `h` | Theme | the Settings screen's theme row |
 | `#` | the project's tags, onto the action being written | the add-action dialog, on every screen that has one — the dialog is written for one project, so it knows whose tags to bring — and the "Next action" heading on the two screens that create a project |
+| `q` | Claude — a session about this item, in its own folder, in the Herdr window | the processing question, an open action or task, an open project, a someday item, a reference item |
 
 **Undone is `d`, and it was `u`.** It moved to make room: `u` is Undo now, on
 every screen (see "The app's own keys" below), and one letter could not be the
@@ -354,6 +355,30 @@ to follow the row keys, which put it in the middle once the buttons moved in
 and the screen's own answers came after it. It is the one control where being
 wrong is expensive, and an entry a pointer can reach is worse to have among
 the keys pressed all day than a letter was.
+
+**`q` is the last letter, and it went to Claude.** It was the one letter the
+map had left, and it was kept back once already, when Undo needed a home and
+took `u` from Undone instead (see "The app's own keys" below). It is spent now
+because the press it got has no better letter: `c` is Create on every form,
+and a capital `C` would say "Create, harder", which is the one thing a
+capital may say here (see `T` below). `q` is not the first letter of the
+word, but it is the first letter of what the press is for, a question about
+the item, and it is the only letter that collides with nothing on any screen.
+
+- **the map is now full.** Every unshifted letter means something somewhere.
+  The next control that needs a key has to share a noun with one already
+  spent, take a capital that means its letter harder, or take a place on the
+  keyboard that is not a letter — `#` is the precedent for the last
+- **it is a button, so the bar shows it** as `q claude` wherever it is on the
+  screen, and it is gone where it is not — on a completed item, on the
+  processing branch forms, on every list. A list row does not carry it: the
+  press is about one item looked at closely, and that item's own screen is
+  one `↵` away
+- **it changes nothing on the screen it is pressed on.** The press is
+  fetched rather than submitted, so a half-written edit is still half-written
+  when you come back from the session (implementation.md, "A Claude session
+  about an item"), and there is no deaf window to want, since the screen does
+  not move under a second press
 
 **Detach, Promote, Undone and Inbox are the tier that used to have no
 letters**, with Parked / Next the fifth while there was one. They are rare,

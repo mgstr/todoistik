@@ -4892,17 +4892,44 @@
     // A swap puts it back on settle; a refusal that swaps nothing would leave
     // it down for the rest of the page's life
     leaving = false;
+    const xhr = e.detail && e.detail.xhr;
+    refused(xhr && xhr.responseText ? xhr.responseText : "");
+  });
+
+  // The server's refusal, in its own words, over the screen that is still
+  // here. One banner at a time: a second refusal replaces the first rather
+  // than stacking, since only the last press is the one being answered.
+  function refused(said) {
     const pane = document.querySelector(".pane");
     if (!pane) return;
-    const xhr = e.detail && e.detail.xhr;
-    const said = xhr && xhr.responseText ? xhr.responseText.trim() : "";
     const p = document.createElement("p");
     p.className = "error-banner";
     p.dataset.transient = "";
-    p.textContent = said.split("\n")[0] || "That was refused.";
+    p.textContent = said.trim().split("\n")[0] || "That was refused.";
     const old = pane.querySelector(".error-banner[data-transient]");
     if (old) old.remove();
     pane.insertBefore(p, pane.firstChild);
+  }
+
+  // `q`: a Claude session about the item on this screen, opened in the Herdr
+  // window (implementation.md, "A Claude session about an item"). Fetched
+  // rather than submitted, because nothing here changes and a form submit
+  // would reload the page under a half-written edit. Success says nothing —
+  // what it did is a tab in another window, and that tab is the answer.
+  // Failure says why, since a key that silently did nothing is the one
+  // outcome indistinguishable from the key not existing.
+  document.addEventListener("click", function (e) {
+    const btn = e.target.closest && e.target.closest("[data-claude]");
+    if (!btn) return;
+    e.preventDefault();
+    fetch(btn.dataset.claude, { method: "POST", credentials: "same-origin" }).then(function (res) {
+      if (res.ok) {
+        const old = document.querySelector(".pane .error-banner[data-transient]");
+        if (old) old.remove();
+        return;
+      }
+      return res.text().then(refused);
+    }).catch(function () { refused("The app did not answer."); });
   });
 
   // A box that says data-grow is exactly as tall as what is in it: one line

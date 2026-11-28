@@ -33,6 +33,7 @@ Every heading in it, in order — `./doctoc.sh` rewrites this list:
   - [Audit entry](#audit-entry) — what every write records, so that nothing dies silently
   - [Following a link](#following-a-link) — a link in an item's text is pressable wherever the text is shown
   - [Formatted bodies](#formatted-bodies) — the text under the first line reads as Markdown, on an item's own screen only
+  - [Researching an item with Claude](#researching-an-item-with-claude) — one press opens a Claude session about the item, in a folder of its own
   - [Writing an action](#writing-an-action) — one form wherever an action is written, in one partial
   - [Writing a project](#writing-a-project) — a project and its first actions are created in one submit
 - [Views](#views) — every list is a query, and none can be created, renamed or deleted
@@ -1513,6 +1514,50 @@ Markdown** on the screens that show an item whole.
   A remote image in a body is a request made on the sender's behalf every time
   the item is opened, and a report that needs a picture to be read is one that
   can link to it
+
+### Researching an item with Claude
+Some items cannot be decided about or done until something has been found out
+first - which heat pump, what the visa needs, whether the old contract can be
+cancelled early. That finding-out is work about the item, and the place it
+starts is the item's own screen. So every item's own screen opens **a Claude
+session about that item**, in one press: an inbox capture on the processing
+question, a task, an action, a project, a someday/maybe item and a reference
+item. The key is in keys.md, "The map".
+
+- **each item has a folder of its own, and the session runs in it.** Research
+  leaves things behind - notes, a comparison, a downloaded PDF - and they belong
+  with the item they were for, not in whichever folder the last session
+  happened to run in. The folder is made the first time it is asked for and
+  found again every time after, so the second session about an item starts
+  beside what the first one left
+- **the folder follows the item, not its title.** It is found by what kind of
+  item it is and its number, and the title is only there so that a person
+  reading the list of folders can tell them apart. A title is the thing most
+  often rewritten about an item, and a folder that moved with it would leave
+  last week's notes behind every time. The cost is that the folder keeps the
+  title the item had when the folder was made
+- **the session is told what the item says, at the moment of the press.** Its
+  first message is the item as its screen shows it - the title, the meta line,
+  the body, a project's definition of done and its open actions. It is a
+  starting point and not a copy to be kept: the item lives in the app, and the
+  session reads it again from the app (see "The read API") rather than from a
+  file in the folder that would go stale
+- **a second press goes back to the session already open.** A session that
+  has been reading about this item for an hour is the one wanted, and two
+  sessions about one item would be two conversations that each know half of
+  it. A new one is started only when none is open in the item's folder
+- **nothing about the item changes.** Opening a session is not an edit: it
+  writes nothing, records nothing in the audit log and leaves nothing for undo
+  to take back. The screen it was pressed on stays as it was, half-written
+  edits included
+- **a completed item has no such press.** Its screen is frozen and carries one
+  control, the one that brings it back (see "Completion"). Research is about
+  something still to be decided or done, and the rare look back at a finished
+  one can start from bringing it back
+- **an item that becomes another kind leaves its folder behind.** A capture
+  processed into a project is a new item with a new number, and its folder is a
+  new folder. Carrying the old one across would need the app to remember which
+  item each one came from, which nothing else in it does
 
 ### Writing an action
 An action is written in four fields and no more: its **title**, its **project**,

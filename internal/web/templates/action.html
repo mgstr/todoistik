@@ -99,6 +99,10 @@
     {{/* delete says where to go afterwards, because the page it was pressed
          on is about to stop existing — see implementation.md, "Writing an
          action" */}}
+{{/* `q`, the last free letter: a Claude session about this item in
+         its own folder, in the Herdr window. It changes nothing here, so it
+         is fetched and the page stays as it is (keys.md, "The map") */}}
+    <button type="button" data-claude="/claude/action/{{$a.ID}}" data-key="q" data-key-label="claude">Claude</button>
     <form method="post" action="/action/{{$a.ID}}/delete" class="inline kb-delete">
       <input type="hidden" name="back" value="{{$d.Back}}">
       <button class="danger">Delete</button>

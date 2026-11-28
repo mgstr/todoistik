@@ -366,3 +366,24 @@ func TestDuplicates(t *testing.T) {
 		t.Error("a bad threshold beside match = none was accepted")
 	}
 }
+
+func TestClaude(t *testing.T) {
+	d := Defaults()
+	if d.ClaudeRoot != "~/todoistik" || d.ClaudeSpace != "todoistik" {
+		t.Errorf("defaults %q %q", d.ClaudeRoot, d.ClaudeSpace)
+	}
+	c, err := Load(write(t, "claude.root = /Volumes/notes/items\nclaude.space = research\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ClaudeRoot != "/Volumes/notes/items" || c.ClaudeSpace != "research" {
+		t.Errorf("read %q %q", c.ClaudeRoot, c.ClaudeSpace)
+	}
+	// a relative root is a different folder for every directory the server
+	// is started from, and an empty space matches none
+	for _, bad := range []string{"claude.root = items", "claude.root = ", "claude.space = "} {
+		if _, err := Load(write(t, bad+"\n")); err == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+}
