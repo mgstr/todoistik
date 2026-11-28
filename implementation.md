@@ -62,6 +62,7 @@ Every heading in it, in order — `./doctoc.sh` rewrites this list:
   - [A firing is what the inbox accepted, not what the loop attempted](#a-firing-is-what-the-inbox-accepted-not-what-the-loop-attempted) — a collapsed duplicate is not a firing
 - [Links in item text](#links-in-item-text) — `internal/web/links.go`, and why it is not in internal/app
   - [Following one from the keyboard](#following-one-from-the-keyboard) — `l` takes the link belonging to whatever the cursor is on
+- [Markdown in a body](#markdown-in-a-body) — `internal/web/markdown.go`: goldmark, and the four places it is overridden
 - [Doing](#doing) — the doing screen, its timer, and the keys that open and leave it
 - [Settings file](#settings-file) — `key = value`, read once at startup, for what deserves no screen
 - [A moment that shows itself](#a-moment-that-shows-itself) — the animation that proves a destructive press landed
@@ -1786,7 +1787,10 @@ and all eight branches on screen at once — three buttons and five forms in
   under it in the reading size — and neither is given a label, because the item
   has no fields (design.md, "Inbox item"). The body keeps its own line breaks:
   it arrived with them, they are most of what made it a body, and this is the
-  one screen where they are read
+  one screen where they are read. The body is rendered as Markdown (see "Markdown in a
+  body"), with hard wraps so that this stays true of a body that was never
+  written as Markdown at all; it is a `div` and no longer a `pre-wrap`
+  paragraph, because a table cannot sit inside a `p'
 - **one line under the capture says when it arrived and how**, `captured
   yesterday at 17:42 · via reminders`, and it is the line that was already
   there — the age gained the hour and the channel joined it rather than either
@@ -3652,6 +3656,57 @@ settings key saying how far the key sees.
   because it sits in a line of badges; the chooser is a column with a dialog's
   width to spend, and this is the moment the address is actually being decided
   about. Nothing about that choice should need a hover to see
+
+
+## Markdown in a body
+design.md, "Formatted bodies" asks for the text under an item's first line to be
+read as Markdown on the screens that show an item whole. `internal/web/
+markdown.go` is all of it, three template functions (`markdown`, `formatted`,
+`body`) and a block of `.md` rules in `style.css`.
+
+- **[goldmark](https://github.com/yuin/goldmark), with the GFM table and
+  strikethrough extensions and nothing else.** It is the CommonMark
+  implementation Go has settled on, pure Go like the rest of the build, and its
+  renderer takes per-node overrides — which is what the four departures below
+  are, rather than a fork or a second pass over its output. No autolink
+  extension: it would make `www.` and `http://` live, both of which links.go
+  refuses on purpose. No task-list extension either: `[ ]` reads perfectly well
+  as the characters it is, and a checkbox on a screen that cannot tick it is a
+  control that does nothing
+- **`html.WithHardWraps`**, so one newline is one `<br>`. Every body captured
+  before this existed was written as plain lines, and this is what keeps them
+  looking exactly as they did
+- **the Text node is rendered by `linkify`**, after goldmark's escapes are
+  resolved, so a bare `https://` in prose goes live by the same regexp and the
+  same trimming as everywhere else. Code spans and code blocks are rendered by
+  goldmark itself and never reach it, so an address quoted as code stays code
+- **Link and Image render as the label, then a chip** — the same `badge ext`
+  the links beside a box get, shortened by `linkLabel` with the full URL as its
+  title. A destination that is not `https://` renders as muted words. An image
+  never becomes an `<img>`, so a body cannot make the app fetch anything
+- **RawHTML and HTMLBlock render escaped.** goldmark's own default is to drop
+  them for a comment, which would make an agent's stray `<br>` vanish silently;
+  shown, it is a visible mistake in the capture
+- **`formatted` walks the parsed tree** and says whether it holds anything but
+  paragraphs, text and bare links. It decides whether an item's page draws the
+  `mdview` block under its box, and walking the tree rather than comparing two
+  renderings is what lets a bare link — which is live either way — count as not
+  formatting
+- **the `mdview` template is the rendering under a box**, lined up with the box
+  at the gutter like `extlinks`, and only on an item's own page: the field
+  templates take `Saved`, which `action.html`, `referenceitem.html` and
+  `somedayitem.html` set and the processing branches do not, since there the
+  capture is already rendered at the top of the screen. An idea and a piece of
+  material pass `body .Text`, the text under the first line; a description
+  passes all of itself
+- **a completed action's description is rendered in place**, in
+  `actionread`, because there is no box there to sit under; its row became a
+  `div.gutter` for the same reason the capture body became a `div`
+- **a table scrolls inside itself** (`display: block; overflow-x: auto`) rather
+  than widening the page, rules only between rows, figures tabular so a column
+  of amounts lines up. Alignment comes from the table's own `---:` row, which
+  goldmark writes as an inline `text-align`; the app sends no CSP that would
+  refuse it
 
 ## Doing
 

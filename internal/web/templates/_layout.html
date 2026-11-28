@@ -483,6 +483,23 @@
 </li>
 {{end}}
 
+{{define "mdview"}}
+{{/* The saved text under a box, rendered — drawn only when rendering shows
+     something the box does not: a table, a list, emphasis (design.md,
+     "Formatted bodies"). A box is characters and nothing else, so a report
+     filed as reference or a summary that became a task's description would
+     otherwise be read as rows of `|` on the one screen meant for reading it.
+     It is the saved text, like the chips above it, for the same reason: what
+     is being typed is being written, not read. For an idea or a piece of
+     material it is the text under the first line, which is the item's name
+     and stays plain.
+
+     Saved is set by the item's own page and by nothing else: on a branch of
+     processing the box is being filled from the capture, and the capture is
+     already on the screen above it, rendered. */}}
+{{if formatted .}}<div class="mdview md">{{markdown .}}</div>{{end}}
+{{end}}
+
 {{define "extlinks"}}
 {{/* The links a field holds, shown beside the field, because the field itself
      cannot carry them: a textarea is characters and nothing else. It sits
@@ -570,6 +587,7 @@
   title="put the project's tags on this action (#)">#↓</button>{{end}}</label>
 <label class="gutter"><span class="lb">Description</span> <textarea name="{{.Prefix}}description" rows="1" data-grow spellcheck="false"{{with .Form}} form="{{.}}"{{end}}>{{.Description}}</textarea></label>
 {{template "extlinks" .Description}}
+{{if .Saved}}{{template "mdview" .Description}}{{end}}
 {{end}}
 
 {{define "actionread"}}
@@ -591,7 +609,7 @@
   <p class="gutter"><span class="lb">Title</span> <span class="val">{{.Title}}</span></p>
   {{if .Fixed}}<p class="gutter"><span class="lb">Project</span> <span class="val muted">{{.Fixed}}</span></p>{{end}}
   {{if .Meta}}<p class="gutter"><span class="lb">Meta</span> <span class="val notation">{{.Meta}}</span></p>{{end}}
-  {{if .Description}}<p class="gutter"><span class="lb">Description</span> <span class="val prose">{{linkify .Description}}</span></p>{{end}}
+  {{if .Description}}<div class="gutter"><span class="lb">Description</span> <div class="val md">{{markdown .Description}}</div></div>{{end}}
 </div>
 {{end}}
 
@@ -624,6 +642,7 @@
 <label class="gutter"><span class="lb">Idea</span> <textarea name="text" rows="1" data-grow required
   {{if .Focus}}autofocus{{end}}>{{.Text}}</textarea></label>
 {{template "extlinks" .Text}}
+{{if .Saved}}{{template "mdview" (body .Text)}}{{end}}
 <label class="gutter"><span class="lb">Meta</span> {{template "tokenbox" (dict "Name" "meta" "Value" .Meta "Mode" "someday")}}</label>
 {{end}}
 
@@ -642,6 +661,7 @@
 <label class="gutter"><span class="lb">Material</span> <textarea name="text" rows="1" data-grow required
   {{if .Focus}}autofocus{{end}}>{{.Text}}</textarea></label>
 {{template "extlinks" .Text}}
+{{if .Saved}}{{template "mdview" (body .Text)}}{{end}}
 <label class="gutter"><span class="lb">Meta</span> {{template "tokenbox" (dict "Name" "meta" "Value" .Meta "Mode" "reference")}}</label>
 {{end}}
 

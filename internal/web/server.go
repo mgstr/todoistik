@@ -76,6 +76,11 @@ func New(a *app.App, token string, c conf.Config) (*Server, error) {
 		"links":     links,
 		"linkLabel": linkLabel,
 		"itemlinks": itemLinks,
+		// a body rendered as Markdown, on an item's own screen and nowhere
+		// else — see markdown.go
+		"markdown":  markdown,
+		"formatted": formatted,
+		"body":      body,
 		"qesc":      url.QueryEscape,
 		"asset":     asset,
 		"dict": func(pairs ...any) map[string]any {
