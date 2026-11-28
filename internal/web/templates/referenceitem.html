@@ -20,6 +20,10 @@
     {{/* Delete and not Inbox: an idea goes back to be decided about because
          there is a decision left to make, and material that is not worth
          keeping has none (design.md, "Reference") */}}
+{{/* `q`, the last free letter: a Claude session about this item in
+         its own folder, in the Herdr window. It changes nothing here, so it
+         is fetched and the page stays as it is (keys.md, "The map") */}}
+    <button type="button" data-claude="/claude/reference/{{$it.ID}}" data-key="q" data-key-label="claude">Claude</button>
     <form method="post" action="/referenceitem/{{$it.ID}}/delete" class="inline kb-delete"><button class="danger">Delete</button></form>
     <a class="button" href="/reference">Back</a>
   </div>

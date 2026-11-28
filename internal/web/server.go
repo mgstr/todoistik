@@ -14,6 +14,7 @@ import (
 
 	"todoistik/internal/app"
 	"todoistik/internal/conf"
+	"todoistik/internal/research"
 )
 
 //go:embed templates/*.html
@@ -28,10 +29,17 @@ type Server struct {
 	conf  conf.Config
 	tmpl  *template.Template
 	mux   *http.ServeMux
+	// research is what `q` opens a Claude session with (see claude.go). Nil
+	// when the home folder cannot be found to expand claude.root against,
+	// and then the key answers that it cannot rather than guessing a folder.
+	research opener
 }
 
 func New(a *app.App, token string, c conf.Config) (*Server, error) {
 	s := &Server{app: a, token: token, conf: c, mux: http.NewServeMux()}
+	if root, err := research.Expand(c.ClaudeRoot); err == nil && root != "" {
+		s.research = research.New(root, c.ClaudeSpace)
+	}
 	funcs := template.FuncMap{
 		"age": func(v any) string {
 			switch t := v.(type) {
@@ -288,6 +296,9 @@ func (s *Server) routes() {
 
 	// doing: one action, alone on the screen
 	m.HandleFunc("GET /doing/{id}", s.doingPage)
+
+	// `q`: a Claude session about the item, in the Herdr window
+	m.HandleFunc("POST /claude/{kind}/{id}", s.claudeOpen)
 
 	// the one display flag, toggled from anywhere by `e`
 	m.HandleFunc("POST /ages", s.agesToggle)

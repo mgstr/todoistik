@@ -21,6 +21,10 @@
          decided about, tags and all, and is trashed there if that is the
          decision (design.md, "Reshaping items") */}}
     <form method="post" action="/somedayitem/{{$it.ID}}/inbox" class="inline"><button data-key="i" data-key-label="inbox">Inbox</button></form>
+{{/* `q`, the last free letter: a Claude session about this item in
+         its own folder, in the Herdr window. It changes nothing here, so it
+         is fetched and the page stays as it is (keys.md, "The map") */}}
+    <button type="button" data-claude="/claude/someday/{{$it.ID}}" data-key="q" data-key-label="claude">Claude</button>
     <a class="button" href="/someday">Back</a>
   </div>
 </div>

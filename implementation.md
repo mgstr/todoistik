@@ -23,6 +23,7 @@ Every heading in it, in order — `./doctoc.sh` rewrites this list:
 - [Mail into the inbox](#mail-into-the-inbox) — `cmd/mailsync`, a Gmail label emptied one capture per message
 - [Telegram](#telegram) — `cmd/telegrambot`, the app in one chat: capture in, views out
 - [The app as an MCP server](#the-app-as-an-mcp-server) — `cmd/todoistikmcp`, the same APIs over stdin and stdout
+- [A Claude session about an item](#a-claude-session-about-an-item) — `q` drives Herdr from the server: the folder, the tab, the first message
 - [The watch's battery](#the-watchs-battery) — `watch/`, a Zepp OS app that files one capture per discharge
 - [Keyboard](#keyboard) — how the layer works; the map itself is in keys.md
   - [Which key is which](#which-key-is-which) — a key is a place on the keyboard, not the character it types
@@ -1130,6 +1131,77 @@ Telegram bot polls rather than being called.
   actual `web.Server` on the other. A stub on either side would pass while the
   thing it stands for changed, and both ends of this program are ends it does
   not own
+
+## A Claude session about an item
+
+`q` on an item's own screen opens a Claude session about it (design.md,
+"Researching an item with Claude"). The server runs on the same Mac as the
+Herdr window, so it opens the session itself: `POST /claude/{kind}/{id}` reads
+the item, and `internal/research` drives Herdr's two commands to bring up the
+tab.
+
+- **Herdr is driven through its command line and nothing else.** `herdr-core
+  ls --json` says which terminals are live and the folder each is standing in;
+  `herdr-app ls` names the spaces; `herdr-app do` takes one window command as
+  a single JSON object. The JSON form is the one that needs no quoting for a
+  first message that runs to several lines. Nothing private to Herdr is read,
+  so an update that keeps its command line keeps this working. Both programs
+  are looked for on the PATH and then in `~/.local/bin`, where Herdr installs
+  them, because the server is often started by something whose PATH is not a
+  login shell's
+- **a terminal already standing in the item's folder is shown, not
+  doubled.** It is found by its working folder and not by its tab's name,
+  because the tab is named after the title and the title can have changed
+  since. `agent.focus` shows it. Otherwise `tab.new` opens a tab named after
+  the title, in the space `claude.space` names, running `claude` in the
+  folder with the item as its first message. A space of that name that does
+  not exist yet is made with `space.new`, with the session as its first tab
+- **the folder is `<claude.root>/<kind>-<id>-<slug>`**, and it is found again
+  by `<kind>-<id>` alone, so a retitled item keeps its folder. The kind is the
+  table the item lives in: `inbox`, `action`, `project`, `someday`,
+  `reference`. A task is an `action` here, because a task detached from a
+  project or added to one is the same row with the same number, and its
+  folder should not change with it. The slug keeps letters in any script,
+  since a title in Estonian or Russian should still read in `ls`. An inbox
+  number is never handed out twice (see "Undo"); the other tables reuse the
+  newest number after a delete, so a new item can find the folder of a
+  deleted one. That is accepted rather than guarded against: the folder
+  holds notes, and notes about a deleted item are harmless to find
+- **the first message is built in `internal/web`, not stored.**
+  `claudeBrief` writes the item as Markdown — title as a heading, then the
+  project, the meta line, a project's definition of done and open actions,
+  the body — under one line naming the kind and number. No `item.md` is
+  written into the folder: a copy would go stale the first time the item was
+  edited, and the session can read the item fresh through the MCP server (see
+  "The app as an MCP server")
+- **the press is fetched, not submitted.** The control is a `<button
+  type="button" data-claude="…">`, and one click handler in `app.js` posts to
+  it. A form submit would reload the page, and on an action's or a project's
+  page that would throw away a half-written edit for a press that changes
+  nothing. The answer is 204 and nothing on the page moves. A failure — no
+  Herdr window, the program not found — comes back as 502 with Herdr's own
+  words, and is drawn in the same transient banner a refused htmx request
+  uses, because a key that silently did nothing cannot be told apart from a
+  key that does not exist
+- **it is a UI post, so it runs as a gesture, and it writes nothing.** Every
+  UI post is wrapped as one undoable step (see "Undo"); this one touches no
+  table, so the step is empty and undo still offers whatever came before it.
+  `TestQOpensASessionAboutTheItem` pins that
+- **Claude asks once whether to trust each new folder**, before the first
+  message is delivered, because every item folder is a folder it has never
+  seen. Its trust is inherited from a parent folder, so the cure is to trust
+  `claude.root` itself once — run `claude` there and say yes — after which no
+  item folder asks. The app does not answer the question on the person's
+  behalf: it is Claude Code's own guard, and a press in a todo app is not the
+  place to switch it off
+- **the window is not raised.** The tab is opened and shown inside Herdr, and
+  the browser keeps the keyboard. Taking focus away from the screen the key
+  was pressed on is a bigger act than the press asked for, and switching to
+  Herdr is one system shortcut away
+- **the screens that carry it** are the processing question (not the branch
+  forms, which are already answering it), an open action or task, an open
+  project, a someday/maybe item and a reference item. A completed item does
+  not carry it (design.md, "Researching an item with Claude")
 
 ## The watch's battery
 
@@ -3820,6 +3892,8 @@ theme = auto                   # the palette the app opens with; light, dark, or
 duplicates.match = overlap     # how a capture is compared with what exists; similar, or none
 duplicates.overlap = 70        # percent of the shorter title's words that must be shared
 duplicates.similar = 75        # percent of the characters, when match = similar
+claude.root = ~/todoistik      # where each item's own folder is made, for q
+claude.space = todoistik       # the Herdr space q opens its tab in
 ```
 
 - **one pair per line, `#` to the end of the line for comments, and nothing
@@ -3939,6 +4013,15 @@ duplicates.similar = 75        # percent of the characters, when match = similar
   remembered. So this key says what the app opens with before anything has
   been chosen, which is exactly what `zen.views` says about the panels (see
   "Theme")
+- **the two `claude.` keys say where `q` puts things, and both are
+  checked.** `claude.root` has to start with `/` or `~/`: a relative path
+  would be a different folder for every directory the server was started
+  from, and research notes that moved with the shell are notes lost.
+  `claude.space` cannot be empty, since an empty name matches no space and
+  would make a new unnamed one on every press. They are settings because
+  where research belongs is a fact about the machine — beside the code, in a
+  synced folder — and not about the app (see "A Claude session about an
+  item")
 
 ## A moment that shows itself
 

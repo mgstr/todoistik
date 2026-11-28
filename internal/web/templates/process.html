@@ -107,6 +107,10 @@
     </form>
     <a class="button" href="{{$d.AsAction}}" data-key="a" data-key-label="action">Action</a>
     <a class="button" href="{{$d.AsProject}}" data-key="p" data-key-label="project">Project</a>
+    {{/* `q`, the last free letter: a Claude session about this capture in
+         its own folder, in the Herdr window. It changes nothing here, so it
+         is fetched and the page stays as it is (keys.md, "The map") */}}
+    <button type="button" data-claude="/claude/inbox/{{$d.ID}}" data-key="q" data-key-label="claude">Claude</button>
   </div>
 </div>
 {{template "bottom" .}}
