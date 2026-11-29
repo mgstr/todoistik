@@ -2,8 +2,6 @@ package web
 
 import (
 	"fmt"
-	"io"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -40,15 +38,11 @@ import (
 // tab as anything from two columns to eight.
 const textIndent = "    "
 
-// writeText is writeJSON's opposite number: the same answer, spelled for a
-// person or for something reading over their shoulder.
-func (s *Server) writeText(w http.ResponseWriter, view string, f app.Filters, problems []apiProblem, data any) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	io.WriteString(w, s.textAnswer(view, f, problems, data))
-}
-
-// textAnswer is the whole rendering, kept out of the handler so that a test
-// can read it as a string instead of through a recorder.
+// textAnswer is writeJSON's opposite number: the same answer, spelled for a
+// person or for something reading over their shoulder. It is the whole
+// rendering, kept out of the handler so that a test can read it as a string
+// instead of through a recorder, and so that the handler can put a session's
+// scope line in front of it (see session.go).
 func (s *Server) textAnswer(view string, f app.Filters, problems []apiProblem, data any) string {
 	today, loc := s.app.Today(), s.app.Loc()
 	var body strings.Builder

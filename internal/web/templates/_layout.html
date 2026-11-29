@@ -44,6 +44,7 @@
   data-anim-delete="{{.Conf.AnimDelete}}"
   data-anim-back="{{.Conf.AnimBack}}"
   data-anim-ms="{{.Conf.AnimMS}}"
+  data-mark="{{.Mark}}"
   data-theme="{{.Theme}}">
 {{if .Error}}<p class="error-banner">{{.Error}}</p>{{end}}
 {{/* The title bar: where you are, and how deep in. The view, carrying the
@@ -96,6 +97,11 @@
      the timer. Attributes and not a script block, so there is one source of
      truth and it is the server's (implementation.md, "Stack"). */}}
 <main>
+{{/* The Claude marker: a session q opened may change this item (design.md,
+     "A session can change what it was opened about"). A link and not a
+     button, so it takes no letter of the map: it goes one level in, to the
+     session's own page, where ending it and taking it back live. */}}
+{{if .Claude}}<a class="claude-mark" href="/session/{{.Claude.ID}}" title="{{.Claude.Label}}">Claude</a>{{end}}
 {{end}}
 
 {{define "bottom"}}
@@ -820,7 +826,7 @@
   </li>
 {{end}}
 </ul>
-<p class="when">{{age .At}} {{clock .At}}</p>
+<p class="when">{{age .At}} {{clock .At}}{{if .Session}} · by Claude Code ({{.SessionLabel}}){{end}}</p>
 {{end}}
 
 {{define "leavedialog"}}

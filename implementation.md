@@ -24,6 +24,7 @@ Every heading in it, in order — `./doctoc.sh` rewrites this list:
 - [Telegram](#telegram) — `cmd/telegrambot`, the app in one chat: capture in, views out
 - [The app as an MCP server](#the-app-as-an-mcp-server) — `cmd/todoistikmcp`, the same APIs over stdin and stdout
 - [A Claude session about an item](#a-claude-session-about-an-item) — `q` drives Herdr from the server: the folder, the tab, the first message
+- [What a session may change, as built](#what-a-session-may-change-as-built) — grants, the scope worked out per change, one transaction per batch, versions off the audit log
 - [The watch's battery](#the-watchs-battery) — `watch/`, a Zepp OS app that files one capture per discharge
 - [Keyboard](#keyboard) — how the layer works; the map itself is in keys.md
   - [Which key is which](#which-key-is-which) — a key is a place on the keyboard, not the character it types
@@ -202,8 +203,13 @@ The endpoints, matching design.md exactly:
 - `GET /api/view/<name>` — one endpoint per view, returning the view as JSON, or as plain text with `?format=text` (see "A read is spelled as data or as text"). The caller passes its own filters as query parameters (e.g. `?context=home&tag=car&name=tyre`) — exactly the filters that view offers on screen, same semantics, nothing more. No parameters returns the complete view. Independent of the UI's filter state in both directions (see design.md, "The read API")
   - **which filters a view offers is `app.FiltersFor`**, a table in the domain rather than in a screen, and `app.NarrowToView` drops what the named view does not offer and says so — a `@home` asked of "Tasks" is reported as `not-in-view`, whether it was written in a `q` or spelled out as `?context=home`. The screen's own copy of the table is `BOX_RULES` in `app.js` (see "Token boxes"), which is about what a box will *let you type*; this one is about what a read may answer with, and the two have to agree, so a view gaining a filter changes both. Before it existed the check lived only in the browser, so the read API answered questions the screen could not ask — which contradicted design.md's "nothing can be asked for that a view does not already offer" for every caller that was not a browser
   - a `q` with tokens the app could not read adds `"problems": [{"token": "#cra", "kind": "tag"}]` beside the items, in `app.QueryProblem`'s kinds. It is a field beside the answer rather than a refusal, so a caller that ignores it reads exactly what it read before the field existed: `remindersync sync` is unchanged by it. The line is parsed a second time for this, in `queryProblems`, because `parseFilters` is shared with every screen and none of them wants the problems back from it
+- `GET /api/session?folder=` — the scope of the Claude session started in that folder: what it is about, and every item it may change with its version. Refused, in a sentence, for a folder with no active session (see "What a session may change, as built")
+- `POST /api/session/edit` — `{"folder": …, "changes": [...]}`, a batch of changes from that session, applied whole or not at all
+- `POST /api/session/end` — `{"folder": …, "summary": …}`, the session ended by Claude
 
-Nothing else. The read API is read only, and capture is the only way in.
+The three session endpoints answer in JSON or, with `?format=text`, in text, as the reads do, and a refusal is a 403 carrying the app's sentence. `/api/view` and `/api/context` take one more parameter, `session=<folder>`, and a text answer then opens with the line saying which items that session may change.
+
+Nothing else. The read API is still read only, and capture is still the only way a new item comes in. A session `q` opened may also change the items in its scope, through endpoints of its own rather than through either of those — pressing `q` is the user deciding that this session may work on this item, and the scope and undo are what make that safe to decide in one keypress (design.md, "A session can change what it was opened about").
 
 ### A read is spelled as data or as text
 
@@ -1081,10 +1087,13 @@ outside it, and neither of those can decide anything.
 
 `cmd/todoistikmcp` is the fourth program built the same way as the other
 three: it talks to the running app through `internal/apiclient` and never
-touches the database, so it can do nothing the read and capture APIs cannot. It
-speaks MCP over stdin and stdout, which means the client starts it as a child
-process and nothing has to be reachable from the network — the same reason the
-Telegram bot polls rather than being called.
+touches the database. It reads the views, files captures, and — started by a
+session `q` opened — uses the session endpoints to change what that session
+may change, which the app decides and this program only passes on (see "What a
+session may change, as built"). It speaks MCP over stdin and stdout, which
+means the client starts it as a child process and nothing has to be reachable
+from the network — the same reason the Telegram bot polls rather than being
+called.
 
 - **the protocol is `github.com/modelcontextprotocol/go-sdk`, not hand-rolled.**
   MCP over stdio is a small JSON-RPC surface and writing it out by hand would
@@ -1094,13 +1103,40 @@ Telegram bot polls rather than being called.
   spec still moving, negotiated with a client this repo does not control. A
   version handshake got subtly wrong fails as "the server does not appear", not
   as a test going red
-- **three tools: `todoistik_context`, `todoistik_read_view`,
-  `todoistik_capture`.** Not one per view. Twelve tools would put "a view
-  answers only by its own filters" into the schemas themselves, which is worth
-  something — but it would also put twelve near-identical schemas into every
-  session that ever loads this server, in order to buy a refusal the app
+- **six tools: `todoistik_context`, `todoistik_read_view`,
+  `todoistik_capture`, and a session's `todoistik_session`, `todoistik_edit`
+  and `todoistik_end_session`.** Not one per view. Twelve tools would put "a
+  view answers only by its own filters" into the schemas themselves, which is
+  worth something — but it would also put twelve near-identical schemas into
+  every session that ever loads this server, in order to buy a refusal the app
   already gives in words the caller can read (`@home is not a filter this view
-  has`). The three cost a fraction of that and are refused just as clearly
+  has`). The three that read cost a fraction of that and are refused just as
+  clearly, and the same argument keeps the session's changes in one tool with
+  an `op` rather than one tool per kind of change
+- **the folder it was started in names the session.** Claude Code starts a
+  stdio server in the folder the session runs in — checked rather than
+  assumed, for a fresh `claude`, for `claude --continue` there, and on the live
+  servers Herdr's `q` sessions had running, which stood in `~/todoistik/action-…`.
+  `main` reads `os.Getwd()` once and the client sends it with every session
+  call and every text read. A token handed out at the press was the other way
+  to know the session, and it was rejected because `claude --resume` in a plain
+  terminal would then lose the session it is resuming
+- **`op` is the one enum in `todoistik_edit`.** A wrong op wastes the whole
+  batch, and the list is short and fixed; every other field is refused by the
+  app in words a model can act on, which is the rule `view` follows above.
+  `TestTheOpEnumIsTheAppsOpList` keeps it equal to `app.SessionOps`, and the
+  list is written out here rather than imported, so that the MCP binary does
+  not link the database driver
+- **a refusal is the app's sentence, passed on whole.** `apiclient.Refusal`
+  carries the 403's text unprefixed, and a tool returns it as an error result,
+  so the model reads "::41 is outside this session, which can change only
+  action ::302 …" and not a status code. `todoistik_session` is the exception:
+  a folder with no session is a state to report, not a failed call, so the
+  sentence comes back as its ordinary answer
+- **`todoistik_capture` says when to use it now.** Its description used to say
+  not to use it to complete, edit or delete anything; it says to use it for
+  anything outside the session's scope, and `todoistik_edit` for the items in
+  it
 - **the `view` parameter is an enum, and its list is the app's own.** That is
   the one constraint worth spending schema on, because it is the one a model
   cannot recover from by reading the answer: a wrong view name is refused by
@@ -1174,6 +1210,14 @@ tab.
   written into the folder: a copy would go stale the first time the item was
   edited, and the session can read the item fresh through the MCP server (see
   "The app as an MCP server")
+- **a `CLAUDE.md` is written, and it holds the rules and never the item.**
+  `research.WriteRules` puts `research.Rules` into the folder on every press,
+  over whatever is there: read the scope first, change what is in it with
+  `todoistik_edit`, send everything else to the inbox, end the session when
+  the user says they are done. It is the same text for every session, so it
+  cannot go stale the way an `item.md` would, and the reason above for not
+  writing one still holds. The app owns the file and replaces it; notes worth
+  keeping go in other files in the folder
 - **the press is fetched, not submitted.** The control is a `<button
   type="button" data-claude="…">`, and one click handler in `app.js` posts to
   it. A form submit would reload the page, and on an action's or a project's
@@ -1183,10 +1227,18 @@ tab.
   words, and is drawn in the same transient banner a refused htmx request
   uses, because a key that silently did nothing cannot be told apart from a
   key that does not exist
-- **it is a UI post, so it runs as a gesture, and it writes nothing.** Every
-  UI post is wrapped as one undoable step (see "Undo"); this one touches no
-  table, so the step is empty and undo still offers whatever came before it.
-  `TestQOpensASessionAboutTheItem` pins that
+- **it is a UI post, so it runs as a gesture, and it writes a grant and
+  nothing else.** After Herdr has opened the tab, `app.StartSession` writes
+  the session's grant, or renews the one the item already has (see "What a
+  session may change, as built"). After and not before, so a press Herdr
+  refused leaves no session behind; Claude takes seconds to start, and the
+  grant is there long before its first call. Every UI post is wrapped as one
+  undoable step (see "Undo"), and this one still makes none: the grant is not
+  an item change, so it is not audited, and `claude_grants` carries no undo
+  triggers. Undo is for the slip, and a press that opens a session is a
+  decision about how to work rather than a slip.
+  `TestQOpensASessionAboutTheItem` pins the empty step, and
+  `TestQGrantsTheSessionAndTheScreenSaysSo` the grant
 - **Claude asks once whether to trust each new folder**, before the first
   message is delivered, because every item folder is a folder it has never
   seen. Its trust is inherited from a parent folder, so the cure is to trust
@@ -1202,6 +1254,116 @@ tab.
   forms, which are already answering it), an open action or task, an open
   project, a someday/maybe item and a reference item. A completed item does
   not carry it (design.md, "Researching an item with Claude")
+
+## What a session may change, as built
+
+design.md, "A session can change what it was opened about" is the rule; this is
+what it is built out of. The domain is `internal/app/session.go`, the endpoints
+`internal/web/session.go`, and the folder is read back into its item by
+`research.Item`.
+
+- **a grant is a row of `claude_grants`, found by kind and item.** The same two
+  parts that find the folder, so a retitled item keeps its session as it keeps
+  its folder. `promoted_to` is the project an action session turned its action
+  into. Ended grants stay, with their `summary`: the session's page reads them,
+  and its changes are found by the grant's id. The id is `AUTOINCREMENT` because
+  audit entries and undo steps name it, and a number handed out twice would put
+  one session's changes under another's
+- **the folder is read back into the item, not looked up.** `research.Item`
+  takes the first part of the path under `claude.root` and reads `<kind>-<id>`,
+  so a session started in a subfolder of the item's folder is still the item's.
+  A folder outside the root, or one not named like an item's, is a refusal
+  saying the session only reads. The root is the server's own `claudeRoot`,
+  expanded once at start, beside the opener it feeds
+- **the scope is worked out on every change, not kept.** `scopeTx` reads what
+  the grant reaches now — the item, or the project and every action whose
+  `project_id` is it — so a detach in the middle of a batch takes the action out
+  of reach for the rest of that batch, and an action created in it is in reach
+  for the next change. Remembering the scope would be a second copy of a fact
+  the actions table already holds
+- **a promoted session's scope is decided from the rows, not from the grant.**
+  `promoted_to` is set in the same transaction as the promotion and is not
+  undone with it, since the grant carries no undo triggers. "The action exists
+  again" does not say the promotion was undone: Promote deletes the action and
+  writes the project's first step straight after, and actions reuse the newest
+  id, so the step is usually given the action's number. The promotion stands
+  while the project exists and the number is free or one of its steps; undone,
+  the project is gone or the action is back on its own. The tests found this —
+  the first version asked only whether the action existed, and a promoted
+  session fell straight back to being an action session
+- **ids are per kind, so a change may say the kind.** A project and one of its
+  actions can both be `::7`, and an inbox capture and a someday item `::1`.
+  `target` matches the id against the items in scope, refuses an id two of them
+  share and asks for `"kind"`, and with a kind given matches only that kind. The
+  scope line on a read names every item with its kind for the same reason
+- **a batch is one transaction, so every write it uses takes one.** The writes
+  the screens use each opened their own `a.tx`, and with one connection to the
+  database a second `Begin` inside the first has nothing to run on. So each one
+  a session needs is split into a core that takes the transaction —
+  `updateActionTx`, `completeOpenActionTx`, `createActionTx`, `updateProjectTx`,
+  `completeProjectTx`, `uncompleteProjectTx`, `makeNextTx`, `reorderActionsTx`,
+  `promoteTx`, `createProjectTx`, `editInboxTextTx`, `editSomedayTx`,
+  `editReferenceTx` — and the old method is a one-line wrapper. The screens and
+  the session run the same validations and write the same audit entries, because
+  they run the same code. Promote became one transaction in the same move, where
+  it had been a delete and then a create: a project refused for its definition
+  of done used to leave the action already gone
+- **a version is the id of the item's newest audit entry.** No column was added:
+  every change to an item already writes an entry (README, "The audit log always
+  gets a snapshot"), ids only grow, and what is never audited — a pick for today
+  — is what should not count as the item changing under somebody. A batch
+  compares against the log as it stood when the batch began, so two changes to
+  one item in one batch can both name the version that was read
+- **a refusal is `app.Refusal`, a sentence.** The web layer answers it as 403
+  with the sentence, anything else as the failure it is. A refused change inside
+  a batch says which one it was and that nothing in the batch was applied. Ops a
+  session may never use — delete, archive, process, promote, a catalog change —
+  are answered by name in `refusedOp` rather than as an unknown op, so a model
+  that tries one learns why
+- **the catalogs are read and never written.** `batch.tags` and `batch.context`
+  refuse a name that is not on the remembered list, before the write that would
+  otherwise add it the way a screen's Save does. A context's parameter is a
+  value, like a shop or a name, and is not checked. `#today` is built in and on
+  no list, so it is let through
+- **a session's call is a gesture of its own.** `SessionEdit` runs inside
+  `sessionGesture`, which holds the same lock `Gesture` and `Outside` take, so a
+  batch is one undo step and lands in no other. `Handler` leaves `POST
+  /api/session/edit` unwrapped for that reason, where every other API post runs
+  `Outside`: wrapping it would take the lock twice. The gesture carries the
+  grant, `audit` writes it into `audit_log.session`, and `settleUndo` into
+  `undo_steps.session` (see "Undo")
+- **the marker is drawn by the layout.** `page.claude` looks up `app.SessionOn`
+  for the item a screen is about — the action, project, someday and reference
+  pages and the processing question — and the layout draws a link to
+  `/session/{id}` at the head of `<main>`. A link and not a button: the map has
+  no letter left, and a link goes one level in, which is what `m` reaches.
+  `SessionOn` also finds the action session that turned an action into the
+  project being shown
+- **the session's page is where ending and taking back live.** `GET
+  /session/{id}` lists the session's audit entries, newest first, with the
+  summary it left. `d` ends it and `U` takes it back whole (keys.md, "The map");
+  the list on the page is the question `U` answers, the way the undo dialog
+  reads out its step. The Audit screen's entries carry a link to it, as "by
+  Claude Code (session ::302)", and so does the undo question
+- **taking a session back is the ordinary replay, out of turn, behind one
+  check.** `UndoSession` replays the session's remaining steps newest first, in
+  one transaction, with `takeBackTx`, the part of `Undo` that is not the
+  question of which step may go. Before that it reads which items every later
+  step outside the session touched, from their audit entries, and refuses if one
+  is an item the session touched: an update's way back sets back the columns
+  that moved, and set back over a newer change it would lose that change. Steps
+  older than undo's hundred are gone for a session as for a press, and are not
+  taken back
+- **an item deleted at the desk leaves a grant with nothing to reach.** The
+  grant is not ended by the delete: `scopeTx` reports the item gone and every
+  change is refused saying so, and an undo that brings the item back gives the
+  session its item again. Ending it on delete would have meant a hook on every
+  delete path, and an undone delete would have ended a session for nothing
+- **reads say what is in reach.** A text read carrying `session=<folder>` opens
+  with `this session can change: action ::302`, one line in front of the answer
+  rather than a mark on each row. Every row writer would otherwise have to be
+  told the scope, and the line is all a reader needs to tell an item in reach
+  from one that is not
 
 ## The watch's battery
 
@@ -4979,6 +5141,16 @@ thing a count in the corner of the screen must never do.
 - **30 seconds**, and no push. SSE would make it instant and would add a
   connection to hold open, reconnect and reason about behind a proxy, for a
   delay nobody in a one-person app is sitting and waiting on
+- **and an item's own screen asks when the window comes back.** A Claude
+  session changes the item a screen is about while you are in Herdr, and the
+  screen has no poll, being a step. So every page carries `data-mark`, where
+  the audit log ended when it was drawn, and on `focus` the key layer asks
+  `GET /mark` where it ends now and reloads if the two differ. Switching back
+  is the moment the change matters, and that is the one moment this costs a
+  request. It is still no push, for the reason above. Not over unsaved work
+  and not under an open dialog, by the rule every refresh here keeps; a list
+  that its own poll has already brought up to date also reloads once, which
+  is a redraw too many and not worth a second rule
 
 ## The meta line
 
@@ -5889,6 +6061,13 @@ still reports it, a value rewritten only where the old value is still there.
   indistinguishable from a recorded fact, which is the one thing a field kept
   for counting may not be — and the column is added only when
   `pragma_table_info` says it is missing, like every other step here
+- **`claude_grants` is created like any table, and `session` is added like any
+  column.** `audit_log.session` and `undo_steps.session` arrive as 0 in every
+  row that predates them, and 0 means "done at the keyboard", which is true of
+  every one of those rows: no session could write before there was one. The
+  grants table is left out of `undoTables` on purpose — a grant is not an item,
+  and a `q` press is not a slip (see "What a session may change, as built"). A
+  session's version needed no column at all: it is read off the audit log
 - **a seed is a migration step, and is guarded by state rather than by the
   schema.** `verbs` is created empty like any other table and then filled once,
   behind `app_state.verbs_seeded` — the table being non-empty is not the guard,
@@ -5967,6 +6146,18 @@ version is that the database writes down its own way back.
   posts in, and `DayStart` take it too. Without that a mail captured while a
   Save was between its transactions would be written into the Save's step,
   and undoing the Save would delete the mail
+- **a Claude session's call is a gesture, and its step says whose.** The one
+  API post that is not `Outside` is `POST /api/session/edit`: `SessionEdit`
+  runs it as `sessionGesture`, under the same lock, and the gesture's grant is
+  written into `audit_log.session` by `audit` and into `undo_steps.session` by
+  `settleUndo`. `u` takes it back like a press; the question reads it out with
+  "by Claude Code" (design.md, "Undo")
+- **a session is taken back out of turn, behind one check.** `Undo` refuses
+  any step but the last, and `UndoSession` is the one way past that: it
+  replays every remaining step of one session with `takeBackTx`, the part of
+  `Undo` that is not the question, after checking that no later step outside
+  the session touched an item the session touched (see "What a session may
+  change, as built")
 - **inbox ids are never reused, because the inbox is written from outside.**
   Every other table is only ever written in steps, and steps are taken back
   strictly newest first, so by the time a row is put back nothing can be

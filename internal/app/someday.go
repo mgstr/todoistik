@@ -96,22 +96,24 @@ func (a *App) SomedayItems(f Filters) ([]*SomedayItem, error) {
 // unclarified: neither says what will be done about it, which is the
 // clarifying a someday item is spared (design.md, "Someday/maybe item").
 func (a *App) EditSomeday(id int64, f SomedayFields) error {
+	return a.tx(func(tx *sql.Tx) error { return a.editSomedayTx(tx, id, f) })
+}
+
+func (a *App) editSomedayTx(tx *sql.Tx, id int64, f SomedayFields) error {
 	if err := f.validate(); err != nil {
 		return err
 	}
-	return a.tx(func(tx *sql.Tx) error {
-		before, err := a.somedayTx(tx, id)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE someday_items SET text=? WHERE id=?`, f.Text, id); err != nil {
-			return err
-		}
-		if err := a.setTagsTx(tx, "someday", id, f.Tags); err != nil {
-			return err
-		}
-		return a.audit(tx, EvEdited, "someday", id, before)
-	})
+	before, err := a.somedayTx(tx, id)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE someday_items SET text=? WHERE id=?`, f.Text, id); err != nil {
+		return err
+	}
+	if err := a.setTagsTx(tx, "someday", id, f.Tags); err != nil {
+		return err
+	}
+	return a.audit(tx, EvEdited, "someday", id, before)
 }
 
 // ReturnToInbox sends an idea back to the inbox, to be decided about now

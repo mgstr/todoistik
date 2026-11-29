@@ -58,7 +58,8 @@ const undoSchema = `
 CREATE TABLE IF NOT EXISTS undo_steps (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	at TEXT NOT NULL,
-	audits TEXT NOT NULL DEFAULT ''
+	audits TEXT NOT NULL DEFAULT '',
+	session INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS undo_log (
 	seq INTEGER PRIMARY KEY,
@@ -72,6 +73,10 @@ CREATE INDEX IF NOT EXISTS idx_undo_log_step ON undo_log(step);
 // its end is one step, however many transactions the handler took to write it.
 type gesture struct {
 	step int64 // the step this gesture's writes belong to; 0 until one is made
+	// session is the Claude session this gesture is, 0 for a press at the
+	// keyboard. A session's call is a gesture like a press — the q press made
+	// it yours — and it is told apart in the audit log and the step it makes.
+	session int64
 }
 
 // Gesture runs fn as one thing done at the keyboard. What it writes is
@@ -83,10 +88,18 @@ type gesture struct {
 // through the API, a schedule firing at the day boundary. Those were not done
 // at this keyboard, and `u` taking back a mail that arrived a minute ago would
 // be the app losing something nobody decided to lose.
-func (a *App) Gesture(fn func()) {
+func (a *App) Gesture(fn func()) { a.runGesture(&gesture{}, fn) }
+
+// sessionGesture is one call from a Claude session, run as one step that
+// carries the session's grant (design.md, "A session can change what it was
+// opened about"). The API's other posts are Outside; this one is a gesture
+// because the q press made the session's changes yours to take back.
+func (a *App) sessionGesture(grant int64, fn func()) { a.runGesture(&gesture{session: grant}, fn) }
+
+func (a *App) runGesture(g *gesture, fn func()) {
 	a.gmu.Lock()
 	defer a.gmu.Unlock()
-	a.gesture.Store(&gesture{})
+	a.gesture.Store(g)
 	defer func() {
 		a.gesture.Store(nil)
 		// what the gesture recorded and never made a step of
@@ -263,7 +276,7 @@ func (a *App) settleUndo(tx *sql.Tx, g *gesture, mark int64) (int64, error) {
 		return 0, nil
 	}
 	if step == 0 {
-		res, err := tx.Exec(`INSERT INTO undo_steps (at) VALUES (?)`, ts(a.now()))
+		res, err := tx.Exec(`INSERT INTO undo_steps (at, session) VALUES (?,?)`, ts(a.now()), g.session)
 		if err != nil {
 			return 0, err
 		}
@@ -297,6 +310,10 @@ type UndoStep struct {
 	ID      int64
 	At      time.Time
 	Entries []*UndoEntry
+	// Session is the Claude session that made the step, 0 for a press here,
+	// and SessionLabel how the question names it.
+	Session      int64
+	SessionLabel string
 }
 
 // UndoEntry is one audit entry of a step, with the name of the item it is
@@ -350,16 +367,29 @@ func (a *App) LastUndo() (*UndoStep, error) {
 }
 
 func (a *App) lastUndoTx(tx *sql.Tx) (*UndoStep, error) {
-	s := &UndoStep{}
-	var at, audits string
-	err := tx.QueryRow(`SELECT id, at, audits FROM undo_steps ORDER BY id DESC LIMIT 1`).Scan(&s.ID, &at, &audits)
+	var id int64
+	err := tx.QueryRow(`SELECT id FROM undo_steps ORDER BY id DESC LIMIT 1`).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	return a.undoStepTx(tx, id)
+}
+
+// undoStepTx reads one step: its moment, its session and its audit entries.
+func (a *App) undoStepTx(tx *sql.Tx, id int64) (*UndoStep, error) {
+	s := &UndoStep{ID: id}
+	var at, audits string
+	if err := tx.QueryRow(`SELECT at, audits, session FROM undo_steps WHERE id=?`, id).
+		Scan(&at, &audits, &s.Session); err != nil {
+		return nil, err
+	}
 	s.At = parseTS(at)
+	if s.Session != 0 {
+		s.SessionLabel = sessionLabelTx(tx, s.Session)
+	}
 	for _, f := range strings.Split(audits, ",") {
 		id, err := strconv.ParseInt(f, 10, 64)
 		if err != nil {
@@ -367,8 +397,8 @@ func (a *App) lastUndoTx(tx *sql.Tx) (*UndoStep, error) {
 		}
 		e := &AuditEntry{}
 		var eat string
-		err = tx.QueryRow(`SELECT id, at, event, item_type, item_id, snapshot FROM audit_log WHERE id=?`, id).
-			Scan(&e.ID, &eat, &e.Event, &e.ItemType, &e.ItemID, &e.Snapshot)
+		err = tx.QueryRow(`SELECT id, at, event, item_type, item_id, snapshot, session FROM audit_log WHERE id=?`, id).
+			Scan(&e.ID, &eat, &e.Event, &e.ItemType, &e.ItemID, &e.Snapshot, &e.Session)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -450,30 +480,42 @@ func (a *App) Undo(id int64) (*UndoStep, error) {
 	if _, err := tx.Exec(`PRAGMA defer_foreign_keys = ON`); err != nil {
 		return nil, err
 	}
+	if err := a.takeBackTx(tx, step); err != nil {
+		return nil, err
+	}
+	if err := tidyAfterUndoTx(tx); err != nil {
+		return nil, err
+	}
+	return step, tx.Commit()
+}
+
+// takeBackTx replays one step's statements newest first, writes the one audit
+// entry that says so, and forgets the step. It is the whole of an undo but the
+// question of which step may be taken back, which Undo and UndoSession answer
+// differently.
+func (a *App) takeBackTx(tx *sql.Tx, step *UndoStep) error {
+	id := step.ID
 	rows, err := tx.Query(`SELECT sql FROM undo_log WHERE step=? ORDER BY seq DESC`, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var stmts []string
 	for rows.Next() {
 		var s string
 		if err := rows.Scan(&s); err != nil {
 			rows.Close()
-			return nil, err
+			return err
 		}
 		stmts = append(stmts, s)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	for _, s := range stmts {
 		if _, err := tx.Exec(s); err != nil {
-			return nil, fmt.Errorf("undo: %w", err)
+			return fmt.Errorf("undo: %w", err)
 		}
-	}
-	if err := tidyAfterUndoTx(tx); err != nil {
-		return nil, err
 	}
 	rec := undone{}
 	// The step's own entries stay where they are: the audit log is never
@@ -493,17 +535,17 @@ func (a *App) Undo(id int64) (*UndoStep, error) {
 		}
 	}
 	if err := a.audit(tx, EvUndo, itemType, itemID, rec); err != nil {
-		return nil, err
+		return err
 	}
 	// the step, and whatever replaying it has just recorded: an undo is not
 	// itself a thing to undo
 	if _, err := tx.Exec(`DELETE FROM undo_log WHERE step=? OR step=0`, id); err != nil {
-		return nil, err
+		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM undo_steps WHERE id=?`, id); err != nil {
-		return nil, err
+		return err
 	}
-	return step, tx.Commit()
+	return nil
 }
 
 // tidyAfterUndoTx puts right the two things a replay cannot know about,

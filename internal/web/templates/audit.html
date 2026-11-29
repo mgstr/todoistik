@@ -5,6 +5,10 @@
     <span class="badge">{{.Event}}</span>
     <span class="badge">{{.ItemType}}{{if .ItemID}} #{{.ItemID}}{{end}}</span>
     <span class="title">{{.Text}}</span>
+    {{/* a change a Claude session made says so, and which session: the q
+         press made it yours, and this is where you see what it did
+         (design.md, "A session can change what it was opened about") */}}
+    {{if .Session}}<a class="badge claude" href="/session/{{.Session}}">by Claude Code ({{.SessionLabel}})</a>{{end}}
     <span class="age">{{age .At}}</span>
     {{if and .Text (or (eq .Event "trashed") (eq .Event "deleted") (eq .Event "sent-to-reference"))}}
     <form method="post" action="/capture" class="inline">

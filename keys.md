@@ -216,7 +216,9 @@ the line is refused at startup, like any other setting the app does not know.
 | `i` | Inbox | a someday item's page |
 | `h` | Theme | the Settings screen's theme row |
 | `#` | the project's tags, onto the action being written | the add-action dialog, on every screen that has one — the dialog is written for one project, so it knows whose tags to bring — and the "Next action" heading on the two screens that create a project |
-| `q` | Claude — a session about this item, in its own folder, in the Herdr window | the processing question, an open action or task, an open project, a someday item, a reference item |
+| `q` | Claude — a session about this item, in its own folder, in the Herdr window, which may change the item | the processing question, an open action or task, an open project, a someday item, a reference item |
+| `d` | End session | a Claude session's page, while the session is active — see "The Claude session's page" below |
+| `U` | Undo session: every change of this Claude session that undo still holds | a Claude session's page, while it has any — see below |
 
 **Undone is `d`, and it was `u`.** It moved to make room: `u` is Undo now, on
 every screen (see "The app's own keys" below), and one letter could not be the
@@ -379,6 +381,28 @@ the item, and it is the only letter that collides with nothing on any screen.
   when you come back from the session (implementation.md, "A Claude session
   about an item"), and there is no deaf window to want, since the screen does
   not move under a second press
+
+**The Claude session's page** needs two keys, and the map had no letter left for
+either, so each shares a noun with a letter already spent, as the paragraph on
+`q` above says the next control would have to. The page is reached from the Claude mark on an item, which is a
+link rather than a button so that it needs no letter of its own: it goes one
+level in, which is what `m` reaches (design.md, "A session can change what it
+was opened about").
+
+- **`d` ends the session.** Done is finishing the thing a screen is about — an
+  action on its page, the row under the cursor — and this screen is about a
+  session. The page has no other Done and no rows that carry one, so the
+  declared key takes it with nothing to step over. The words a session is ended
+  on are "done" too, which is the same noun said by the person rather than by
+  the key
+- **`U` undoes the session.** It is `u` harder, which is the one thing a capital
+  may say here (see `T` above): `u` takes back the last step, `U` every step of
+  this session that undo still holds. The list on the page is the question, the
+  way the undo dialog reads out its step, so the press does not open a second
+  one
+- **neither is on an item's own screen.** Ending a session and taking it back
+  are rare and deliberate, and an item's screen already spends `d` on Done;
+  putting them one level in costs a press and spends no letter twice
 
 **Detach, Promote, Undone and Inbox are the tier that used to have no
 letters**, with Parked / Next the fifth while there was one. They are rare,
@@ -644,8 +668,9 @@ Undone off it rather than taking `q`, the one letter the map had left.
   Unlike the unsaved-work question, `esc` here means what it means everywhere:
   one step of unwinding, and nothing lost (see "Leaving a screen")
 - **more than one step is the same two keys again.** `u` `↵` `u` `↵` goes back
-  two, each question reading out the step it is about. There is no key that
-  takes back several at once, and no redo
+  two, each question reading out the step it is about. The one key that takes
+  back several at once is `U` on a Claude session's page, and only that
+  session's (see "The Claude session's page" above); there is no redo
 - **it is offered only when it would do something**, like every entry in the
   bar: not while there is nothing to take back, and not on a screen holding
   unsaved work, where the way on is `s` or `b` first

@@ -161,7 +161,8 @@ func (s *Server) apiView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if format == "text" {
-		s.writeText(w, name, f, problems, data)
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		io.WriteString(w, s.sessionScopeLine(r)+s.textAnswer(name, f, problems, data))
 		return
 	}
 	writeJSON(w, apiAnswer{View: name, Filters: f, Items: data, Problems: problems})

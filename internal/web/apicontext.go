@@ -86,7 +86,7 @@ func (s *Server) apiContext(w http.ResponseWriter, r *http.Request) {
 			out = append(out, strings.TrimRight(s.textAnswer(a.View, a.Filters, nil, a.Items), "\n"))
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		io.WriteString(w, strings.Join(out, "\n\n")+"\n")
+		io.WriteString(w, s.sessionScopeLine(r)+strings.Join(out, "\n\n")+"\n")
 		return
 	}
 	writeJSON(w, map[string]any{"today": s.app.Today(), "views": answers})

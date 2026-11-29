@@ -465,6 +465,17 @@ h2.stalled {
    on a saved row this is a button and not a badge, so the one place it has to
    be a badge must still read as the dot. */
 .badge.today { background: transparent; color: #c88a00; padding: .05rem .1rem; }
+/* A change a Claude session made, on the Audit screen: a link to the session,
+   in the colour the app already gives to what came from outside it. */
+.badge.claude { color: var(--ext); text-decoration: none; }
+/* The Claude marker: a session may change this item. Small, at the head of
+   the screen, and a link to the session's own page (design.md, "A session can
+   change what it was opened about"). */
+.claude-mark {
+  display: inline-block; font-size: .76rem; padding: .05rem .5rem; margin-bottom: .5rem;
+  border: 1px solid var(--ext); border-radius: 8px; color: var(--ext); text-decoration: none;
+}
+.session-summary { white-space: pre-wrap; }
 
 .error-banner {
   background: var(--danger); color: #fff; padding: .5rem .75rem;

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http/httptest"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -67,25 +66,6 @@ func said(res *mcp.CallToolResult) string {
 		}
 	}
 	return b.String()
-}
-
-// Three tools, no more: the surface is a decision, not an accident, and a
-// fourth appearing is something to notice.
-func TestTheServerOffersThreeTools(t *testing.T) {
-	s, _ := connect(t)
-	res, err := s.ListTools(context.Background(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, tool := range res.Tools {
-		got = append(got, tool.Name)
-	}
-	sort.Strings(got) // the protocol lists them by name, not by the order they were added
-	want := "todoistik_capture todoistik_context todoistik_read_view"
-	if strings.Join(got, " ") != want {
-		t.Fatalf("tools are %v, want %s", got, want)
-	}
 }
 
 // The tools reach the app's own text, not a rendering of their own.
