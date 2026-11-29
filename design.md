@@ -34,6 +34,7 @@ Every heading in it, in order — `./doctoc.sh` rewrites this list:
   - [Following a link](#following-a-link) — a link in an item's text is pressable wherever the text is shown
   - [Formatted bodies](#formatted-bodies) — the text under the first line reads as Markdown, on an item's own screen only
   - [Researching an item with Claude](#researching-an-item-with-claude) — one press opens a Claude session about the item, in a folder of its own
+  - [A session can change what it was opened about](#a-session-can-change-what-it-was-opened-about) — q is the approval: the session edits its item, or its project, and nothing else
   - [Writing an action](#writing-an-action) — one form wherever an action is written, in one partial
   - [Writing a project](#writing-a-project) — a project and its first actions are created in one submit
 - [Views](#views) — every list is a query, and none can be created, renamed or deleted
@@ -346,10 +347,11 @@ shape: which item, when it was finished, and what it was called.
 
 - **it is a capture, not a completion.** The program reporting it completes
   nothing: it puts a line in the inbox and a person answers it. That is what
-  keeps capture the only way in (see "External capture") and keeps one answer to
-  what is done - a program allowed to complete things would be recording
-  commitments met that nobody confirmed, and the audit log would hold them as if
-  someone had
+  keeps capture the only way in for a program nobody is watching (see
+  "External capture", and "A session can change what it was opened about" for
+  the one that is watched) and keeps one answer to what is done - a program
+  allowed to complete things would be recording commitments met that nobody
+  confirmed, and the audit log would hold them as if someone had
 - **it does not make the phone a place where work is managed.** What comes back
   is a capture, which is the one thing the phone was ever for (see "Design
   principles"). What a phone away from the desk can honestly say is "this looks
@@ -1318,6 +1320,11 @@ minimum:
 - timestamp
 - what happened (item created, edited, completed, trashed, reshaped, ...)
 - the item it refers to
+- **which Claude session made it**, when one did (see "A session can change
+  what it was opened about"). A change made for you is still a change you are
+  answerable for, and the log is where you find out afterwards what the
+  session actually did - so it says so on every entry rather than leaving the
+  session's work to look like your own
 
 This keeps destructive operations (trashing an inbox item) and instant ones
 (completing an item under the two minute rule) reviewable and recoverable,
@@ -1546,10 +1553,14 @@ item. The key is in keys.md, "The map".
   has been reading about this item for an hour is the one wanted, and two
   sessions about one item would be two conversations that each know half of
   it. A new one is started only when none is open in the item's folder
-- **nothing about the item changes.** Opening a session is not an edit: it
-  writes nothing, records nothing in the audit log and leaves nothing for undo
-  to take back. The screen it was pressed on stays as it was, half-written
-  edits included
+- **nothing about the item changes, and the session may change it.** Opening
+  a session is not an edit: it writes nothing to the item, records nothing in
+  the audit log and leaves nothing for undo to take back. The screen it was
+  pressed on stays as it was, half-written edits included. What the press does
+  give is permission - the session it opens may change the item it is about
+  (see "A session can change what it was opened about"). That is not a step
+  for undo either: it is a decision about how to work, not a change to
+  anything, and undo is for the slip (see "Undo")
 - **a completed item has no such press.** Its screen is frozen and carries one
   control, the one that brings it back (see "Completion"). Research is about
   something still to be decided or done, and the rare look back at a finished
@@ -1557,7 +1568,95 @@ item. The key is in keys.md, "The map".
 - **an item that becomes another kind leaves its folder behind.** A capture
   processed into a project is a new item with a new number, and its folder is a
   new folder. Carrying the old one across would need the app to remember which
-  item each one came from, which nothing else in it does
+  item each one came from, which nothing else in it does. The one session that
+  outlives the change is the one that made it: an action its session turned
+  into a project goes on being worked on there, in the action's folder, until
+  that session ends
+
+### A session can change what it was opened about
+Pressing `q` on an item is a decision: this item, worked on with Claude, now. So
+the press is also the approval. The session it opens may change the item it was
+opened about, directly and with no second question - no proposal to confirm, no
+change waiting in the inbox to be answered. A second approval of something
+already chosen by pressing a key adds nothing, and a change that had to come
+back through Inbox Zero would turn an hour of research into a pile of captures
+about one item.
+
+What keeps that safe is the scope, and the scope is decided by the app, on every
+change, never by the session:
+
+- **a project session reaches the project and everything linked to it.** Its own
+  fields, and every action in it whatever list the action is on - next, waiting,
+  snoozed, on the calendar, completed - because a project is worked on as one
+  thing and its actions are its parts (see "Editing items"). It may add actions
+  to the project, put the plan in order, point the project at its next action,
+  and take an action out of the project, which takes it out of reach at that
+  moment
+- **every other session reaches its own item and nothing else** - an action or
+  task, an inbox capture, a someday/maybe item, a reference item. A session
+  about tyre pressure cannot touch the bank tasks, which is the whole of what
+  the scope is for
+- **the scope is checked when each change is made, not when the session began.**
+  An action taken out of the project is out of reach for the rest of the
+  session; one added to it is in reach from the moment it exists
+- **everything outside the scope is still read.** The session sees the whole
+  situation through the read API, and whatever it finds about other items goes
+  to the inbox as a capture, like any other suggestion from outside (see "The
+  read API")
+
+Some changes are never a session's, whatever its scope:
+
+- **nothing is deleted.** A finished action or project is completed, which the
+  session may do and undo may take back; a thing that should go away is the
+  user's to delete
+- **an inbox capture is not processed, and a someday/maybe item is not
+  promoted.** The session may reword a capture - a clearer first line, what the
+  research found underneath - but deciding what it *is* is the step Inbox Zero
+  exists for (see "Inbox Zero"), and moving an idea off the someday list is a
+  weekly review's decision. Reference material stays material
+- **the remembered lists, the schedules and the settings do not move.** A change
+  that names a context or a tag the app does not have is refused and the name is
+  given back, because a session that coined tags would grow the lists by every
+  spelling a model tried
+- **a completed item is frozen here too.** The session can bring it back first,
+  as anyone can (see "A completed item is frozen")
+
+An action that turns out to be several steps may become a project, in the
+session that was opened about it: the same reshaping as Promote, with the same
+requirements - a definition of done and at least one action - and from then on
+the session reaches the project and its actions. The session goes on in the
+action's folder; a `q` on the new project opens the project's own (see
+"Researching an item with Claude").
+
+A session's changes arrive a batch at a time, and **a batch is applied whole or
+not at all** - half of a reshaping is a state nobody asked for. Each change may
+name the version of the item the session read, and **a change made against an
+item that has moved since is refused** and told how the item reads now, because
+the person at the desk may have been editing the same item while the session was
+thinking.
+
+A session ends when the user says they are done and Claude ends it, or when the
+user ends it in the app. Completing the item does not end it, so the session can
+still bring the item back or correct a slip. An item deleted at the desk leaves
+its session with nothing to change - until undo brings the item back, and then
+it has the item again. Ending a session takes nothing back.
+
+Everything a session changes is recorded like any other edit, and says who made
+it: the audit log names the session, the Audit screen shows "by Claude Code",
+and every change can be undone (see "Undo"). An item with a session that may
+still change it wears a small **Claude** mark, and the mark opens the session:
+what it changed, when, the summary it left, and the two things to do about it -
+end it, or take all of it back.
+
+The scope is a guard against mistakes - an id misread, a list "tidied" that
+nobody asked about - and not against a hostile program on the same machine. The
+protection is in three things together: the app decides the scope, sessions end,
+and everything they did is in the log and can be taken back.
+
+This is not a second way in for programs. A bridge that mirrors items onto a
+phone still completes nothing (see "Completion requests"): it acts with nobody
+watching, about whichever item it finds. A session is one the user opened, about
+one item, and is talking to while it works.
 
 ### Writing an action
 An action is written in four fields and no more: its **title**, its **project**,
@@ -3049,7 +3148,8 @@ as such.
 ### The read API
 The views are readable from outside the app, so that an AI can analyse what is
 going on without anything being copied out by hand. It is the counterpart of the
-capture API (see "External capture"), which stays the only way in.
+capture API (see "External capture"), which stays the only way new items come
+in.
 
 - what it returns is a **view**. The caller states its own filters as request
   parameters - the same filters the view itself offers, with the same semantics,
@@ -3085,6 +3185,15 @@ capture API (see "External capture"), which stays the only way in.
 - it is read only. Nothing is created, edited or completed through it. Whatever
   an outside tool wants to put into the app arrives in the inbox as a capture,
   and is decided about by hand in Inbox Zero
+- **the one exception is a session `q` opened, and it is not this API.** That
+  session may also change the items in its scope, through calls of its own
+  (see "A session can change what it was opened about"). The read stays read
+  only and capture stays the only way a new item comes in; what changed is
+  that pressing `q` is the user deciding, about one item, that this session may
+  work on it - and the scope and undo are what keep that decision safe to make
+  in one keypress. A session reading a view is told which of the items in it
+  are in its reach, since an answer that showed them all alike would leave it
+  to guess
 - reads are not audited. The audit log records what happened to an item, and a
   read makes no change worth recording. The one thing it can trigger is the
   daily clearing of `#today`, since an API read counts as first use of a new
@@ -3116,7 +3225,7 @@ capture API (see "External capture"), which stays the only way in.
   "Completion requests"). Whatever read the answer can then point at an item
   rather than describe it, and be understood when it says so back through the
   capture API - which is the whole round trip, since a read changes nothing and
-  the inbox is still the only way in
+  the inbox is still the only way a new item comes in
 - **every view can be asked for at once.** Handing something the whole situation -
   what is undecided, what is committed to, what is waiting on somebody, what is
   coming - means asking for each view in turn and stapling the answers together
@@ -3165,6 +3274,14 @@ tried and removed - it offered a branch or two that only made sense there, and
 it meant the app had two answers to "where do decisions happen".
 While the process runs everything else is hidden from view - only the current
 item is shown.
+
+**The deciding is yours, even with a Claude session open on the capture.** A
+session `q` opened from the processing question may reword the capture - a
+clearer first line, what it found out written underneath - but it does not
+answer the question for it: not a task, not a project, not trashed (see "A
+session can change what it was opened about"). What a capture *is* is the
+decision this screen exists to make, and a capture answered by the session
+researching it would be an inbox emptied by something other than you.
 
 The item is shown with **when it arrived and which way in it came by** - the two
 things about a capture that are not in its words (see "Where it came from").
@@ -3839,7 +3956,12 @@ nothing is written twice after it is finished, either: completing an item
 freezes it, and the way back to editing is to bring it back (see "A completed
 item is frozen").
 
-Editing happens in two places:
+Editing happens in two places at the desk, and in a third that the desk opens:
+a Claude session `q` started on an item may edit what is in its scope (see "A
+session can change what it was opened about"). It edits through the same rules
+the screens do - the freeze, the validations, the audit entry - because a
+second set of rules for the same field would be two answers to what the field
+may hold.
 
 **Inline, in the views.** The cheap changes are made where the item is already
 shown: renaming an action, toggling a tag, setting a `snoozeUntil` or a due
@@ -4191,6 +4313,12 @@ project, its tags, its dates and its place in a plan.
   thing it would remove is exactly the thing that cannot be got back: the mail
   has already lost its label. Undo reaches past such an arrival to the last
   thing that was done, and leaves the arrival where it is
+- **a Claude session's change counts as done here.** The session was opened by
+  a `q` at this keyboard, about one item, and is changing it on your say-so
+  (see "A session can change what it was opened about"), so each of its calls
+  is a step like a press, and the question says it was Claude's. A change
+  nobody can take back is exactly what would make that one-keypress permission
+  unsafe to give
 - **it asks first, and the question is what would be undone.** A press that
   silently changed something is what this is here to repair, so it must not be
   one itself. The question reads out the step as the audit log wrote it - what
@@ -4204,6 +4332,15 @@ project, its tags, its dates and its place in a plan.
   steps is three questions. That is deliberate rather than a missing
   convenience: each answer is given about a step that was just read out, and
   the further back a step is, the less likely it is to be the one remembered
+- **a whole session can be taken back at once, from its own page.** An hour
+  of a session's changes is an hour of steps, and walking them back one
+  question at a time, past whatever was done at the desk in between, is the
+  undo getting in its own way. The session's page lists every change it made,
+  which is the question, and one press takes back all of them that undo still
+  holds. It is refused while something done since - at the desk or by another
+  session - changed an item the session also changed, and says which: taking
+  an older change back would put the item's fields back over the newer one,
+  and that is losing work rather than undoing a slip
 - **there is no redo.** A step taken back is gone from the list of steps, and
   the way to have it again is to do it again. Redo is the half of this that is
   wanted when undo is pressed by accident, and undo cannot be pressed by

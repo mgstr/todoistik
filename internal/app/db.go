@@ -141,6 +141,26 @@ CREATE TABLE IF NOT EXISTS audit_log (
 	snapshot TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+-- A grant is the right a q press gives the Claude session it opens: to change
+-- the item it was pressed on, or a project and what is linked to it
+-- (design.md, "A session can change what it was opened about"). It is found by
+-- kind and item, the same two parts that find the item's folder. promoted_to
+-- is the project an action session turned its action into, 0 until then.
+-- AUTOINCREMENT because audit entries and undo steps name a grant by id, and a
+-- number handed out twice would put one session's changes under another's.
+-- Not an item table, so it carries no undo triggers: a grant is not a change
+-- to an item, and undo walking back a q press would be undo taking back a
+-- decision rather than a slip.
+CREATE TABLE IF NOT EXISTS claude_grants (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	kind TEXT NOT NULL,
+	item_id INTEGER NOT NULL,
+	promoted_to INTEGER NOT NULL DEFAULT 0,
+	started_at TEXT NOT NULL,
+	last_used_at TEXT NOT NULL,
+	ended_at TEXT,
+	summary TEXT NOT NULL DEFAULT ''
+);
 -- The one index in this database, and the Dashboard is what earned it. Every
 -- other screen queries what is open, which is bounded by how much you have
 -- going on; the Dashboard queries the log, which is bounded by how long you
@@ -279,6 +299,22 @@ func (a *App) migrate() error {
 			return err
 		}
 	}
+	// An audit entry and an undo step say which Claude session made them, 0
+	// for everything done at the keyboard (design.md, "A session can change
+	// what it was opened about"). 0 in every row that predates the column,
+	// which is the truth about all of them: no session could write before
+	// there was one.
+	for _, col := range [][2]string{{"audit_log", "session"}, {"undo_steps", "session"}} {
+		has, err = a.hasColumn(col[0], col[1])
+		if err != nil {
+			return err
+		}
+		if !has {
+			if _, err := a.db.Exec(`ALTER TABLE ` + col[0] + ` ADD COLUMN ` + col[1] + ` INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+		}
+	}
 	// The verb list starts with something on it, once and once only — a seed
 	// rather than a set of defaults, so that a word taken off stays off (see
 	// verbs.go).
@@ -379,6 +415,12 @@ func ValidDate(s string) bool {
 // audit writes one entry; the snapshot is the item as it was at the moment
 // that matters for recovery (before a delete/edit, as created for a create).
 func (a *App) audit(tx *sql.Tx, event, itemType string, itemID int64, item any) error {
+	// the session that is writing, when the gesture is a Claude session's
+	// rather than a press at the keyboard (see sessionGesture)
+	var session int64
+	if g := a.gesture.Load(); g != nil {
+		session = g.session
+	}
 	snap := ""
 	if item != nil {
 		b, err := json.Marshal(item)
@@ -387,8 +429,8 @@ func (a *App) audit(tx *sql.Tx, event, itemType string, itemID int64, item any) 
 		}
 		snap = string(b)
 	}
-	_, err := tx.Exec(`INSERT INTO audit_log (at, event, item_type, item_id, snapshot) VALUES (?,?,?,?,?)`,
-		ts(a.now()), event, itemType, itemID, snap)
+	_, err := tx.Exec(`INSERT INTO audit_log (at, event, item_type, item_id, snapshot, session) VALUES (?,?,?,?,?,?)`,
+		ts(a.now()), event, itemType, itemID, snap, session)
 	return err
 }
 
@@ -448,7 +490,7 @@ func (a *App) AuditLog(limit int) ([]*AuditEntry, error) {
 	if limit <= 0 {
 		limit = 200
 	}
-	rows, err := a.db.Query(`SELECT id, at, event, item_type, item_id, snapshot FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
+	rows, err := a.db.Query(`SELECT id, at, event, item_type, item_id, snapshot, session FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -457,11 +499,19 @@ func (a *App) AuditLog(limit int) ([]*AuditEntry, error) {
 	for rows.Next() {
 		e := &AuditEntry{}
 		var at string
-		if err := rows.Scan(&e.ID, &at, &e.Event, &e.ItemType, &e.ItemID, &e.Snapshot); err != nil {
+		if err := rows.Scan(&e.ID, &at, &e.Event, &e.ItemType, &e.ItemID, &e.Snapshot, &e.Session); err != nil {
 			return nil, err
 		}
 		e.At = parseTS(at)
 		out = append(out, e)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// the labels are read after the rows are done with: one connection
+	// serves this database, and a second query while the first is open has
+	// nothing to run on
+	rows.Close()
+	a.labelSessions(out)
+	return out, nil
 }

@@ -1,0 +1,37 @@
+{{template "top" .}}
+{{$d := .Data}}{{$g := $d.Grant}}
+{{/* One Claude session, looked back at: what it was about, when, and every
+     change it made, newest first — the Audit screen's rows, filtered to this
+     session. The list is also the question for `U`: what is on it is what
+     taking the session back takes back (design.md, "Undo"). */}}
+<div class="itemform session">
+  <p class="session-about">
+    {{if $d.Scope.Gone}}{{$d.Kind}} ::{{$d.Scope.ItemID}}, which no longer exists
+    {{else}}<a href="{{$d.Href}}">{{$d.Kind}} ::{{$d.Scope.ItemID}} {{$d.Title}}</a>{{end}}
+    {{if ne $g.Kind $d.Kind}}<span class="badge">opened on {{$g.Kind}} ::{{$g.ItemID}}</span>{{end}}
+  </p>
+  <p class="when">started {{age $g.StartedAt}} {{clock $g.StartedAt}} · last used {{age $g.LastUsedAt}} {{clock $g.LastUsedAt}}
+    {{if $g.EndedAt}} · ended {{age $g.EndedAt}} {{clock $g.EndedAt}}{{end}}</p>
+  {{if $g.Summary}}<p class="session-summary">{{$g.Summary}}</p>{{end}}
+  <ul class="list audit">
+  {{range $d.Entries}}
+    <li class="row">
+      <span class="badge">{{.Event}}</span>
+      <span class="badge">{{.ItemType}}{{if .ItemID}} #{{.ItemID}}{{end}}</span>
+      <span class="title">{{.Text}}</span>
+      <span class="age">{{age .At}}</span>
+    </li>
+  {{end}}
+  </ul>
+  <div class="actionsbar">
+    {{/* Done is finishing what this screen is about, and this screen is
+         about a session: `d` ends it, the noun the map already gives the
+         letter (keys.md, "The map") */}}
+    {{if not $g.EndedAt}}<form method="post" action="/session/{{$g.ID}}/end" class="inline"><button data-key="d" data-key-label="end session">End session</button></form>{{end}}
+    {{/* `U` is `u` harder: not the last step, every step of this session
+         that undo still holds (keys.md, "The map") */}}
+    {{if $d.Undoable}}<form method="post" action="/session/{{$g.ID}}/undo" class="inline"><button data-key="U" data-key-label="undo session">Undo session</button></form>{{end}}
+    <a class="button" href="{{$d.Href}}">Back</a>
+  </div>
+</div>
+{{template "bottom" .}}

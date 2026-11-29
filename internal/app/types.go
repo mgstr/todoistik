@@ -314,6 +314,11 @@ type AuditEntry struct {
 	ItemType string    `json:"itemType"`
 	ItemID   int64     `json:"itemId,omitempty"`
 	Snapshot string    `json:"snapshot,omitempty"` // JSON of the item as it was
+	// Session is the Claude session that made the change, 0 for one made at
+	// the keyboard (design.md, "A session can change what it was opened
+	// about"). SessionLabel is filled by the reads that show it.
+	Session      int64  `json:"session,omitempty"`
+	SessionLabel string `json:"-"`
 }
 
 // Audit event names.

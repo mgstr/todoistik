@@ -132,6 +132,11 @@ func (o *Opener) Open(kind string, id int64, title, task string) error {
 	if err != nil {
 		return fmt.Errorf("the item's folder: %w", err)
 	}
+	// refreshed on every press, the one already open included: the rules are
+	// the app's, and a session resumed in this folder reads them again
+	if err := WriteRules(dir); err != nil {
+		return fmt.Errorf("the item's CLAUDE.md: %w", err)
+	}
 	if t, err := o.terminalIn(dir); err != nil {
 		return err
 	} else if t != "" {

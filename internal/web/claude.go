@@ -16,9 +16,10 @@ type opener interface {
 
 // claudeOpen is `q` on an item's own screen: a Claude session about the item,
 // in its own folder, in the Herdr window (implementation.md, "A Claude session
-// about an item"). It answers 204 and nothing else, because nothing on this
-// screen has changed — the press is fetched rather than submitted, so that a
-// half-edited form is still half-edited when you come back to it.
+// about an item"), with the right to change it. It answers 204 and nothing
+// else, because nothing on this screen has changed — the press is fetched
+// rather than submitted, so that a half-edited form is still half-edited when
+// you come back to it.
 func (s *Server) claudeOpen(w http.ResponseWriter, r *http.Request) {
 	if s.research == nil {
 		http.Error(w, "no Claude sessions here: claude.root is not set", http.StatusServiceUnavailable)
@@ -34,6 +35,14 @@ func (s *Server) claudeOpen(w http.ResponseWriter, r *http.Request) {
 		// the item was fine and Herdr was not, which is the other side's
 		// failure and not the request's
 		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	// The press is also the grant: the session it opened may change the item
+	// (design.md, "A session can change what it was opened about"). After the
+	// window rather than before, so that a press Herdr refused leaves no
+	// session behind; Claude takes far longer to start than this takes.
+	if _, err := s.app.StartSession(kind, id); err != nil {
+		httpError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

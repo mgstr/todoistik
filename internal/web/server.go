@@ -33,12 +33,18 @@ type Server struct {
 	// when the home folder cannot be found to expand claude.root against,
 	// and then the key answers that it cannot rather than guessing a folder.
 	research opener
+	// claudeRoot is claude.root expanded: the folder every item's folder is
+	// in, against which a session's folder is read back into its item (see
+	// session.go). Empty when it cannot be expanded, and then no folder is an
+	// item's and every session only reads.
+	claudeRoot string
 }
 
 func New(a *app.App, token string, c conf.Config) (*Server, error) {
 	s := &Server{app: a, token: token, conf: c, mux: http.NewServeMux()}
 	if root, err := research.Expand(c.ClaudeRoot); err == nil && root != "" {
 		s.research = research.New(root, c.ClaudeSpace)
+		s.claudeRoot = root
 	}
 	funcs := template.FuncMap{
 		"age": func(v any) string {
@@ -187,9 +193,16 @@ func (s *Server) Handler() http.Handler {
 		// A post from the UI is one thing done at the keyboard, and everything
 		// it writes is one step to take back. A post to the API is nobody's
 		// gesture: it is recorded nowhere, and kept from landing in the middle
-		// of one (implementation.md, "Undo").
+		// of one (implementation.md, "Undo"). The one exception is a Claude
+		// session's edit, which is a gesture of its own — the q press made it
+		// yours to take back — and which internal/app runs as one, under the
+		// same lock, so it is left unwrapped here.
 		if r.Method == http.MethodPost {
 			serve := func() { s.mux.ServeHTTP(w, r) }
+			if r.URL.Path == "/api/session/edit" {
+				serve()
+				return
+			}
 			if strings.HasPrefix(r.URL.Path, "/api/") {
 				s.app.Outside(serve)
 			} else {
@@ -231,6 +244,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/capture", s.apiCapture)
 	m.HandleFunc("GET /api/view/{name}", s.apiView)
 	m.HandleFunc("GET /api/context", s.apiContext)
+	m.HandleFunc("GET /api/session", s.apiSession)
+	m.HandleFunc("POST /api/session/edit", s.apiSessionEdit)
+	m.HandleFunc("POST /api/session/end", s.apiSessionEnd)
 
 	// views
 	m.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -299,6 +315,10 @@ func (s *Server) routes() {
 
 	// `q`: a Claude session about the item, in the Herdr window
 	m.HandleFunc("POST /claude/{kind}/{id}", s.claudeOpen)
+	m.HandleFunc("GET /session/{id}", s.sessionPage)
+	m.HandleFunc("POST /session/{id}/end", s.sessionEnd)
+	m.HandleFunc("POST /session/{id}/undo", s.sessionUndo)
+	m.HandleFunc("GET /mark", s.markNow)
 
 	// the one display flag, toggled from anywhere by `e`
 	m.HandleFunc("POST /ages", s.agesToggle)

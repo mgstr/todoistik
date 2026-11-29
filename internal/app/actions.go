@@ -75,6 +75,21 @@ func (a *App) CreateAction(projectID int64, f ActionFields) (*Action, error) {
 	if err := f.validate(); err != nil {
 		return nil, err
 	}
+	var act *Action
+	err := a.tx(func(tx *sql.Tx) error {
+		var err error
+		act, err = a.createActionTx(tx, projectID, f)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return act, nil
+}
+
+// createActionTx is CreateAction inside a transaction someone else holds. f
+// is validated.
+func (a *App) createActionTx(tx *sql.Tx, projectID int64, f ActionFields) (*Action, error) {
 	now := a.now().UTC()
 	act := &Action{
 		ProjectID: projectID, Title: f.Title,
@@ -85,25 +100,19 @@ func (a *App) CreateAction(projectID int64, f ActionFields) (*Action, error) {
 		Tags: normTags(f.Tags), CreatedAt: now, LastReviewedAt: now,
 		BecameNextAt: &now,
 	}
-	err := a.tx(func(tx *sql.Tx) error {
-		// a finished project takes no new work: the commitment it named is
-		// met, and an action added to it would be work nobody is tracking
-		if projectID != 0 {
-			if _, err := a.openProjectRowTx(tx, projectID); err != nil {
-				return err
-			}
+	// a finished project takes no new work: the commitment it named is
+	// met, and an action added to it would be work nobody is tracking
+	if projectID != 0 {
+		if _, err := a.openProjectRowTx(tx, projectID); err != nil {
+			return nil, err
 		}
-		// 0 is the new action's own id: it does not have one yet, and it
-		// cannot be waited on by anything, so no chain can run back to it
-		if err := a.checkBlockerTx(tx, 0, projectID, act.SnoozeActionID); err != nil {
-			return err
-		}
-		return a.insertActionTx(tx, act)
-	})
-	if err != nil {
+	}
+	// 0 is the new action's own id: it does not have one yet, and it
+	// cannot be waited on by anything, so no chain can run back to it
+	if err := a.checkBlockerTx(tx, 0, projectID, act.SnoozeActionID); err != nil {
 		return nil, err
 	}
-	return act, nil
+	return act, a.insertActionTx(tx, act)
 }
 
 func (a *App) insertActionTx(tx *sql.Tx, act *Action) error {
@@ -218,47 +227,53 @@ func (a *App) UpdateAction(id int64, f ActionFields) error {
 	if err := f.validate(); err != nil {
 		return err
 	}
-	return a.tx(func(tx *sql.Tx) error {
-		before, err := a.openActionTx(tx, id)
-		if err != nil {
-			return err
-		}
-		next := before.BecameNextAt
-		if strings.TrimSpace(f.AssignedTo) != before.AssignedTo {
-			now := a.now().UTC()
-			next = &now
-		}
-		if err := a.checkBlockerTx(tx, id, before.ProjectID, f.SnoozeActionID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE actions SET title=?, context=?, context_param=?, duration=?,
-			needs_focus=?, description=?, assigned_to=?, due_date=?, snooze_until=?,
-			snooze_action_id=?, became_next_at=? WHERE id=?`,
-			f.Title, f.Context, f.ContextParam, string(f.Duration), f.NeedsFocus,
-			f.Description, strings.TrimSpace(f.AssignedTo), f.DueDate, f.SnoozeUntil,
-			nullID(f.SnoozeActionID), tsPtr(next), id); err != nil {
-			return err
-		}
-		if err := a.setTagsTx(tx, "action", id, normTags(f.Tags)); err != nil {
-			return err
-		}
-		if err := a.rememberContextTx(tx, f.Context, f.ContextParam); err != nil {
-			return err
-		}
-		return a.audit(tx, EvEdited, "action", id, before)
-	})
+	return a.tx(func(tx *sql.Tx) error { return a.updateActionTx(tx, id, f) })
+}
+
+// updateActionTx is UpdateAction inside a transaction someone else holds, for
+// a batch that has to stand or fall as one (see session.go). f is validated.
+func (a *App) updateActionTx(tx *sql.Tx, id int64, f ActionFields) error {
+	before, err := a.openActionTx(tx, id)
+	if err != nil {
+		return err
+	}
+	next := before.BecameNextAt
+	if strings.TrimSpace(f.AssignedTo) != before.AssignedTo {
+		now := a.now().UTC()
+		next = &now
+	}
+	if err := a.checkBlockerTx(tx, id, before.ProjectID, f.SnoozeActionID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE actions SET title=?, context=?, context_param=?, duration=?,
+		needs_focus=?, description=?, assigned_to=?, due_date=?, snooze_until=?,
+		snooze_action_id=?, became_next_at=? WHERE id=?`,
+		f.Title, f.Context, f.ContextParam, string(f.Duration), f.NeedsFocus,
+		f.Description, strings.TrimSpace(f.AssignedTo), f.DueDate, f.SnoozeUntil,
+		nullID(f.SnoozeActionID), tsPtr(next), id); err != nil {
+		return err
+	}
+	if err := a.setTagsTx(tx, "action", id, normTags(f.Tags)); err != nil {
+		return err
+	}
+	if err := a.rememberContextTx(tx, f.Context, f.ContextParam); err != nil {
+		return err
+	}
+	return a.audit(tx, EvEdited, "action", id, before)
 }
 
 // CompleteAction marks an action done.
 func (a *App) CompleteAction(id int64) error {
-	return a.tx(func(tx *sql.Tx) error {
-		// completing what is already complete would restamp the moment the
-		// work was finished, which is the one thing the Archive is for
-		if _, err := a.openActionTx(tx, id); err != nil {
-			return err
-		}
-		return a.completeActionTx(tx, id, a.now())
-	})
+	return a.tx(func(tx *sql.Tx) error { return a.completeOpenActionTx(tx, id) })
+}
+
+func (a *App) completeOpenActionTx(tx *sql.Tx, id int64) error {
+	// completing what is already complete would restamp the moment the
+	// work was finished, which is the one thing the Archive is for
+	if _, err := a.openActionTx(tx, id); err != nil {
+		return err
+	}
+	return a.completeActionTx(tx, id, a.now())
 }
 
 // UncompleteAction brings back something completed by mistake.

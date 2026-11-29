@@ -194,7 +194,7 @@ choice.
 One way in, one way out — both under the same bearer token:
 
 ```sh
-# capture (the only way in): raw text or {"text": "..."}; several lines are one
+# capture (the only way a new item comes in): raw text or {"text": "..."}; several lines are one
 # item, of which the first is the one the inbox shows
 curl -X POST -H "Authorization: Bearer $TOK" -d "Buy new winter tyres" http://host:8390/api/capture
 # → {"status":"accepted", ...} or {"status":"duplicate"}
@@ -603,7 +603,7 @@ In Claude Code, `~/.claude.json` or a project's `.mcp.json`:
 | `-token`      | `TODOISTIK_TOKEN` | *(empty)*               | the app's bearer token; empty for a server started without one |
 | `-token-file` |                   | *(empty)*               | a file holding the token, to keep it off the process list |
 
-**Three tools:**
+**Six tools:**
 
 - `todoistik_context` — every view at once, the whole situation. `archive` says
   how far back the archive section reaches
@@ -611,15 +611,25 @@ In Claude Code, `~/.claude.json` or a project's `.mcp.json`:
   twelve, as an enum, so a name the app does not have is refused by the client
   before the app is asked; `q` is the filter line as it is typed on screen
 - `todoistik_capture` — text into the inbox
+- `todoistik_session` — what this session may change, with each item's version
+- `todoistik_edit` — a batch of changes to the items in scope, all or none
+- `todoistik_end_session` — the session ended, with a one-line summary
 
-**It can do nothing the read and capture APIs cannot**, and that is the point
-rather than a limitation. Nothing is completed, edited, processed or reviewed
-through it. A model with something to say — this looks like a duplicate of a
-project you finished last year, these five archived items look like a schedule
-waiting to be written — files a capture, and it is decided about by hand in
-Inbox Zero like anything else. That is the same round trip a reminder ticked
-off on a phone makes: the outside says "this looks like something", and you
-answer at the desk.
+**Outside a session it reads and captures, and nothing else.** A model with
+something to say — this looks like a duplicate of a project you finished last
+year, these five archived items look like a schedule waiting to be written —
+files a capture, and it is decided about by hand in Inbox Zero like anything
+else. That is the same round trip a reminder ticked off on a phone makes: the
+outside says "this looks like something", and you answer at the desk.
+
+**Inside a session that `q` opened, it can also change what that session is
+about** — the item, or a project and its actions — and nothing else. The
+server sends the folder it was started in, which Claude Code makes the
+session's own folder, and the app decides from that folder what the session
+may change. Pressing `q` is the approval; the scope, the history and undo are
+what make that safe (design.md, "A session can change what it was opened
+about"). The session ends when you tell Claude you are done, or from the
+Claude mark on the item.
 
 ## Watch
 

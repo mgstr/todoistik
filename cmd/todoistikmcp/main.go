@@ -1,12 +1,14 @@
 // Command todoistikmcp is todoistik as an MCP server: a model reads the views
-// and files captures, over the two endpoints everything outside the app uses.
+// and files captures, and a Claude session that q opened changes the items in
+// its scope.
 //
 // It is the fourth program in cmd/ built the same way as the other three — it
-// talks to the running app through internal/apiclient, never to the database —
-// and it can do nothing the read and capture APIs cannot. That is the point
-// rather than a limitation: a model asking todoistik a question is asking for
-// a view, and a model with something to say puts it in the inbox and it is
-// decided about by hand in Inbox Zero (design.md, "Design principles").
+// talks to the running app through internal/apiclient, never to the database.
+// It decides nothing: a model asking todoistik a question is asking for a
+// view, a model with something to say about anything else puts it in the
+// inbox, and whether a session may change an item is the app's answer, given
+// for the folder this program was started in (design.md, "A session can change
+// what it was opened about").
 //
 // It speaks MCP over stdin and stdout, so the client starts it as a child
 // process and nothing has to be reachable from the network.
@@ -51,8 +53,9 @@ It is started by the MCP client, not by hand:
 
   {"command": "todoistikmcp", "env": {"TODOISTIK_TOKEN": "..."}}
 
-It reads the views and files captures, and can do nothing the read and capture
-APIs cannot.
+It reads the views and files captures. Started by a Claude session that q
+opened, in the item's folder, it can also change the items that session may
+change; the app decides which.
 
 `)
 		fs.PrintDefaults()
@@ -68,7 +71,17 @@ APIs cannot.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	srv := newServer(apiclient.New(apiclient.Base(*base), tok))
+	// The folder this was started in names the session: Claude Code starts
+	// its MCP servers in the folder the session runs in, and q runs it in the
+	// item's own folder (implementation.md, "The app as an MCP server"). The
+	// folder is only passed along — whether it may write is the app's call.
+	folder, err := os.Getwd()
+	if err != nil {
+		folder = ""
+	}
+	c := apiclient.New(apiclient.Base(*base), tok)
+	c.Folder = folder
+	srv := newServer(c)
 	// Nothing but protocol may go to stdout — the client is parsing it as a
 	// message stream, and one stray line ends the session. Everything this
 	// program has to say goes to stderr, which is why there is no logging in

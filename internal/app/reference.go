@@ -102,22 +102,24 @@ func (a *App) ReferenceItems(f Filters) ([]*ReferenceItem, error) {
 // month — and a note that cannot be corrected is one you stop trusting
 // (design.md, "Reference item").
 func (a *App) EditReference(id int64, f ReferenceFields) error {
+	return a.tx(func(tx *sql.Tx) error { return a.editReferenceTx(tx, id, f) })
+}
+
+func (a *App) editReferenceTx(tx *sql.Tx, id int64, f ReferenceFields) error {
 	if err := f.validate(); err != nil {
 		return err
 	}
-	return a.tx(func(tx *sql.Tx) error {
-		before, err := a.referenceTx(tx, id)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE reference_items SET text=? WHERE id=?`, f.Text, id); err != nil {
-			return err
-		}
-		if err := a.setTagsTx(tx, "reference", id, f.Tags); err != nil {
-			return err
-		}
-		return a.audit(tx, EvEdited, "reference", id, before)
-	})
+	before, err := a.referenceTx(tx, id)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE reference_items SET text=? WHERE id=?`, f.Text, id); err != nil {
+		return err
+	}
+	if err := a.setTagsTx(tx, "reference", id, f.Tags); err != nil {
+		return err
+	}
+	return a.audit(tx, EvEdited, "reference", id, before)
 }
 
 // DeleteReference is the one way out of this pile, and there is nothing for it

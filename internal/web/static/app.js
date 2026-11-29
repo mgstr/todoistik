@@ -4806,6 +4806,31 @@
     return !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
   };
 
+  // Coming back to the window asks whether anything was written while it was
+  // away, and redraws the page if so. The polls above keep a list current;
+  // an item's own screen has none, and the thing that changes it while you
+  // are looking elsewhere is a Claude session in Herdr — so the moment it
+  // matters is the moment you switch back (implementation.md, "Keeping an
+  // open page current"). The page carries where the audit log ended when it
+  // was drawn, and /mark says where it ends now: one number each way.
+  //
+  // Never over unsaved work and never under an open dialog, by the rule every
+  // redraw here keeps: a stale screen is a smaller loss than half-written
+  // words.
+  window.addEventListener("focus", function () {
+    const pane = document.querySelector(".pane[data-mark]");
+    if (!pane || document.querySelector("dialog[open]") || dirtyForms().length) return;
+    fetch("/mark", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (mark) {
+        mark = (mark || "").trim();
+        if (!mark || mark === pane.getAttribute("data-mark")) return;
+        if (document.querySelector("dialog[open]") || dirtyForms().length) return;
+        location.reload();
+      })
+      .catch(function () {});
+  });
+
   // A poll that arrives at the login page — the session gone, the redirect
   // followed — carries no <main> at all, and a select that matches nothing
   // swaps in nothing. Blanking the screen is a far worse answer than leaving

@@ -257,7 +257,23 @@ type page struct {
 	// step(): a form holds half-written words, and a refresh that threw them
 	// away would be a worse bug than the stale list it fixed.
 	Live bool
-	Data any
+	// Mark is where the audit log ended when this page was drawn. A screen
+	// that is not refreshed on a timer asks for it again when the window
+	// comes back into focus, and redraws if anything was written since — a
+	// Claude session's change, most of all (implementation.md, "Keeping an
+	// open page current").
+	Mark int64
+	// Claude is the active session on the item this screen is about, nil when
+	// there is none: what draws the Claude marker (design.md, "A session can
+	// change what it was opened about").
+	Claude *app.Grant
+	Data   any
+}
+
+// claude puts the item's active session, if it has one, on the page.
+func (p *page) claude(s *Server, kind string, id int64) *page {
+	p.Claude, _ = s.app.SessionOn(kind, id)
+	return p
 }
 
 // liveViews are the screens the background refresh may replace: the plain
@@ -293,6 +309,7 @@ func (s *Server) newPage(title, view string, r *http.Request) *page {
 	}
 	p.Theme = s.theme()
 	p.Undo = s.app.CanUndo()
+	p.Mark = s.app.AuditMark()
 	if h, ok := viewHelp[view]; ok {
 		p.HelpName, p.HelpText = h.Name, h.Text
 	}
@@ -1282,6 +1299,9 @@ func (s *Server) renderProcess(w http.ResponseWriter, r *http.Request, d *proces
 		tmpl = "process_reference.html"
 	}
 	p := s.newPage("Processing", "inbox", r).help("processing").step("Processing", "processing")
+	if tmpl == "process.html" {
+		p.claude(s, "inbox", d.ID)
+	}
 	// the trail is the path taken: the Action branch went through the picker
 	// to get here, so the picker is a step of it and not a screen that was
 	// passed through invisibly (implementation.md, "Panels")
@@ -1912,6 +1932,7 @@ func (s *Server) actionPage(w http.ResponseWriter, r *http.Request) {
 	} else {
 		p = p.step("Edit "+noun, "").notation(s)
 	}
+	p.claude(s, "action", act.ID)
 	p.Data = d
 	s.render(w, "action.html", p)
 }
@@ -2168,6 +2189,7 @@ func (s *Server) renderProject(w http.ResponseWriter, r *http.Request, d *projec
 		step = "Completed project"
 	}
 	p := s.newPage(d.Project.Title, viewOf(d.Back), r).openedFrom(d.Back).step(step, "")
+	p.claude(s, "project", d.Project.ID)
 	p.Data = d
 	s.render(w, "project.html", p)
 }
@@ -2461,7 +2483,7 @@ func (s *Server) somedayItemPage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, err)
 		return
 	}
-	p := s.newPage("Someday/Maybe", "someday", r).step("Edit someday", "")
+	p := s.newPage("Someday/Maybe", "someday", r).step("Edit someday", "").claude(s, "someday", it.ID)
 	p.Data = it
 	s.render(w, "somedayitem.html", p)
 }
@@ -2514,7 +2536,7 @@ func (s *Server) referenceItemPage(w http.ResponseWriter, r *http.Request) {
 		httpError(w, err)
 		return
 	}
-	p := s.newPage("Reference", "reference", r).step("Edit reference", "")
+	p := s.newPage("Reference", "reference", r).step("Edit reference", "").claude(s, "reference", it.ID)
 	p.Data = it
 	s.render(w, "referenceitem.html", p)
 }

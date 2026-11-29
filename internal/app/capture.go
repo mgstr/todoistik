@@ -173,20 +173,22 @@ func (a *App) InboxItem(id int64) (*InboxItem, error) {
 
 // EditInboxText edits a captured text in place (audited like any edit).
 func (a *App) EditInboxText(id int64, text string) error {
+	return a.tx(func(tx *sql.Tx) error { return a.editInboxTextTx(tx, id, text) })
+}
+
+func (a *App) editInboxTextTx(tx *sql.Tx, id int64, text string) error {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return ErrEmpty
 	}
-	return a.tx(func(tx *sql.Tx) error {
-		before, err := a.inboxItemTx(tx, id)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE inbox_items SET text = ? WHERE id = ?`, text, id); err != nil {
-			return err
-		}
-		return a.audit(tx, EvEdited, "inbox", id, before)
-	})
+	before, err := a.inboxItemTx(tx, id)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE inbox_items SET text = ? WHERE id = ?`, text, id); err != nil {
+		return err
+	}
+	return a.audit(tx, EvEdited, "inbox", id, before)
 }
 
 // removeInboxItem deletes an inbox item as part of processing it. The audit

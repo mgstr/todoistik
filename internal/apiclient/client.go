@@ -31,6 +31,10 @@ type Client struct {
 	base  string
 	token string
 	http  *http.Client
+	// Folder is the session folder the caller was started in, sent with the
+	// text reads so that the answer says which items that session may change.
+	// Empty for every caller that is not a Claude session.
+	Folder string
 }
 
 func New(base, token string) *Client {
@@ -205,6 +209,9 @@ func (c *Client) ReadText(name, query string) (string, error) {
 	if strings.TrimSpace(query) != "" {
 		q.Set("q", query)
 	}
+	if c.Folder != "" {
+		q.Set("session", c.Folder)
+	}
 	return c.text(c.base + "/api/view/" + url.PathEscape(name) + "?" + q.Encode())
 }
 
@@ -215,6 +222,9 @@ func (c *Client) ContextText(archive string) (string, error) {
 	q := url.Values{"format": {"text"}}
 	if strings.TrimSpace(archive) != "" {
 		q.Set("archive", strings.TrimSpace(archive))
+	}
+	if c.Folder != "" {
+		q.Set("session", c.Folder)
 	}
 	return c.text(c.base + "/api/context?" + q.Encode())
 }
